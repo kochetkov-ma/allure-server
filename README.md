@@ -829,3 +829,7 @@ Or switch all logs to `DEBUG`:
 
 ## Goals
 See [milestones](https://github.com/kochetkov-ma/allure-server/milestones)
+
+---
+
+More from the author: [BrewPage](https://brewpage.app) — free instant hosting for HTML, Markdown and files · [Yasna](https://yasna.bot) — a personal AI assistant for work and family in Telegram and MAX
