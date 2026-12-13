@@ -1,0 +1,6 @@
+# Allure Server
+
+- Follow [CONTRIBUTING.md](CONTRIBUTING.md) for branch, PR, build, and test rules. Base changes on `master`.
+- Use the Gradle wrapper: `./gradlew build` (Java 25 toolchain). Do not skip tests or add a Node toolchain.
+- Do not edit or commit generated client code or Tailwind CSS. Change the source and regenerate as described in the contribution guide.
+- Setup maintenance covers agent guidance and the contribution guide. Keep product code, release workflows, branch rules, and CI unchanged.
