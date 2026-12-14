@@ -5,11 +5,9 @@ what a pull request needs to be merged.
 
 ## Prerequisites
 
-Git and a JDK. Java 25 is required to compile, but you do not need Java 25 installed. `build.gradle`
-declares a Java 25 toolchain and `settings.gradle` applies the
-`org.gradle.toolchains.foojay-resolver-convention` plugin, so Gradle downloads a matching JDK on the
-first build if your `JAVA_HOME` points at a lower one. Any recent JDK is enough to launch the
-wrapper.
+Install Git and a JDK compatible with the Gradle wrapper. CI uses JDK 25. `build.gradle` declares a
+Java 25 compilation toolchain. If the host has no matching JDK, Gradle downloads one on the first
+build through the `org.gradle.toolchains.foojay-resolver-convention` plugin in `settings.gradle`.
 
 Always use the Gradle wrapper, `./gradlew`. Do not use a locally installed `gradle`.
 
