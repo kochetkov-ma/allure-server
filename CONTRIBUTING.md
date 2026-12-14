@@ -121,7 +121,8 @@ A pull request that gets merged quickly looks like this:
   `latest`, never a range.
 - Documentation updated when behavior visible to a user changes.
 
-CI runs `./gradlew build` on every push and pull request. A red build will not be reviewed.
+CI runs `./gradlew build` on pull requests, pushes to `master`, and all tags. A red build will not
+be reviewed.
 
 ## What Will Not Be Accepted
 
