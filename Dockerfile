@@ -1,11 +1,11 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29.0
 
 ###############################################################################
 # Stage 1 — build
 # Produce bootJar inside the image so the CI/Docker build is self-contained.
 # Uses Temurin JDK 25 Alpine — smallest official image that ships JDK 25.
 ###############################################################################
-FROM eclipse-temurin:25-jdk-alpine AS build
+FROM eclipse-temurin:25.0.5.1_2-jdk-alpine-3.24 AS build
 RUN apk add --no-cache bash git tzdata
 WORKDIR /src
 
