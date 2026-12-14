@@ -25,7 +25,7 @@ jobs:
       contents: read
     steps:
       - name: Fast checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@v7.0.1
 
       # Docker Hub caps full_description at 25000 characters and truncates silently.
       - name: Check description size
@@ -39,7 +39,7 @@ jobs:
           fi
 
       - name: Update Docker Hub description
-        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        uses: peter-evans/dockerhub-description@v5.0.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}

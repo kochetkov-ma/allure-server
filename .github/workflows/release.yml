@@ -20,7 +20,7 @@ jobs:
 
       ## Build prepare ##
       - name: Fast checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@v7.0.1
       - name: Set RELEASE_VERSION
         id: version
         run: |
@@ -28,12 +28,12 @@ jobs:
           echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
           echo "release_version=${VERSION}" >> "$GITHUB_OUTPUT"
       - name: Set up JDK 25
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        uses: gradle/actions/setup-gradle@v6.5.0
 
       ## Build the runnable jar (used as the GitHub Release asset) ##
       - name: Build with Gradle
@@ -52,18 +52,23 @@ jobs:
 
       ## Docker image — multistage Dockerfile builds the jar inside the image ##
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+        uses: docker/setup-qemu-action@v4.4.0
+        with:
+          image: tonistiigi/binfmt:qemu-v10.2.3-68
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        uses: docker/setup-buildx-action@v4.4.1
+        with:
+          version: v0.39.1
+          driver-opts: image=moby/buildkit:v0.35.2
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        uses: docker/login-action@v4.8.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Log in to GHCR
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -71,7 +76,7 @@ jobs:
 
       - name: Build and push image (Docker Hub + GHCR)
         id: build
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: ./Dockerfile
@@ -91,7 +96,7 @@ jobs:
 
       ## Supply chain — keyless (OIDC) signature over the pushed digest ##
       - name: Install cosign
-        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: Sign image digests
         env:
@@ -104,7 +109,7 @@ jobs:
       # README.md is over that, which silently truncated the page mid-sentence and dropped the
       # screenshots. dockerhub-description.yml pushes the same file outside the release cycle.
       - name: Update Docker Hub description
-        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        uses: peter-evans/dockerhub-description@v5.0.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
@@ -114,7 +119,7 @@ jobs:
       ## Release in GitHub ##
       - name: Create Release
         id: create_release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        uses: softprops/action-gh-release@v3.0.6
         with:
           tag_name: ${{ github.ref }}
           name: Release ${{ env.RELEASE_VERSION }}
