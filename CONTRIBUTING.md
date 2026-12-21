@@ -117,8 +117,10 @@ A pull request that gets merged quickly looks like this:
 - Tests covering the new behavior, written to the rules above.
 - No formatting churn in files the change does not touch.
 - A description saying what changed and why, and how it was verified.
-- A pinned exact version for any new dependency, plugin, Docker tag or frontend asset. Never
-  `latest`, never a range.
+- Pin GitHub Actions to `@vX.Y.Z` and the Dockerfile syntax directive to `X.Y.Z`.
+- Pin exact versions for new dependencies, plugins, Docker tags and frontend assets. Never use
+  `latest` or ranges. In `gradle/dependencies.gradle`, omit explicit versions for Spring Cloud
+  starters. The pinned Spring Cloud BOM supplies them.
 - Documentation updated when behavior visible to a user changes.
 
 CI runs `./gradlew build` on pull requests, pushes to `master`, and all tags. A red build will not
