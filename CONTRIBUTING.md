@@ -21,23 +21,23 @@ into `build/tailwind/` automatically. Never add a JS toolchain.
 ./gradlew build
 ```
 
-That is the whole thing: YouTrack OpenAPI codegen, JTE precompile, Tailwind CSS, compile, tests,
-bootJar, and a CycloneDX SBOM written to `build/reports/bom.json` and `build/reports/bom.xml`.
+The build generates YouTrack code from OpenAPI, precompiles JTE templates, builds Tailwind CSS,
+compiles and tests the application, runs `bootJar`, and writes the CycloneDX SBOM to
+`build/reports/bom.json` and `build/reports/bom.xml`.
 
 Useful subsets:
 
 ```bash
 ./gradlew bootRun          # run locally on http://localhost:8080
 ./gradlew bootJar          # runnable jar -> build/libs/allure-server-*.jar
-./gradlew openApiGenerate  # regenerate the YouTrack Feign client
+./gradlew openApiGenerate  # regenerate YouTrack API interfaces and DTOs
 ./gradlew tailwindBuild    # rebuild static/css/app.css only
 ```
 
-`build/generated/` is produced by `openApiGenerate` and `src/main/resources/static/css/app.css` is
-produced by `tailwindBuild`. Both are generated, both are gitignored. Never hand-edit them and
-never commit them. If the generated YouTrack client is wrong, fix the spec at
-`src/test/resources/tms/openapi-youtrack.json` or the post-processing in `build.gradle`, then
-regenerate.
+`openApiGenerate` writes YouTrack code to `build/generated/`. `tailwindBuild` writes
+`src/main/resources/static/css/app.css`. Both outputs are gitignored. Never hand-edit or commit them.
+If the generated YouTrack code is wrong, fix the spec at `src/test/resources/tms/openapi-youtrack.json`
+or the post-processing in `build.gradle`, then regenerate.
 
 ## Test
 
@@ -45,8 +45,8 @@ regenerate.
 ./gradlew test
 ```
 
-The current state on `master` is 38 test classes, 255 tests, 0 failures, 0 skips. A pull request
-that lowers any of the first two numbers or raises either of the last two will not be merged.
+To merge into `master`, a pull request must retain at least 38 test classes and at least 255 tests,
+with 0 failures and 0 skips.
 
 One class:
 
@@ -123,8 +123,8 @@ A pull request that gets merged quickly looks like this:
   starters. The pinned Spring Cloud BOM supplies them.
 - Documentation updated when behavior visible to a user changes.
 
-CI runs `./gradlew build` on pull requests, pushes to `master`, and all tags. A red build will not
-be reviewed.
+CI runs `./gradlew --stacktrace --info build` on pull requests, pushes to `master`, and all tags.
+A red build will not be reviewed.
 
 ## What Will Not Be Accepted
 
