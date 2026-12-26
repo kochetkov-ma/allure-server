@@ -1,14 +1,14 @@
 ---
 id: BUG-API-FAILED-GENERATION-LEFTOVERS
 title: A failed report generation leaves traces and loses history
-status: progress
+status: closed
 priority: P2
 owner: kochetkov-ma
 epic:
 spec: short
 created: 2026-12-26
-closed:
-note:
+closed: 2026-12-26T22:55:22.391Z
+note: "History is copied; link, trimmed folders and results change only after the new report is stored"
 ---
 
 ## Context
@@ -22,6 +22,6 @@ note:
 `uploadReport` maps the link and trims the history before the save in the same way.
 
 ## Acceptance
-- [ ] S1 After a failure in the generator, the history trim or the save, the previous report still has its history and is still the latest one
-- [ ] S2 A failed generation leaves no report folder and no temporary history behind
-- [ ] S3 Folders trimmed by the history limit are deleted only when the new report is stored
+- [x] S1 After a failure in the generator, the history trim or the save, the previous report still has its history and is still the latest one
+- [x] S2 A failed generation leaves no report folder and no temporary history behind
+- [x] S3 Folders trimmed by the history limit are deleted only when the new report is stored

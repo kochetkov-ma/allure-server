@@ -225,15 +225,7 @@ public class JpaReportService {
             )
             .build();
 
-        // Add request mapping
-        redirection.mapRequestTo(newEntity.getPath(), reportsDir.resolve(uuid.toString()).toString());
-
-        // Persist
-        handleMaxHistory(newEntity);
-        repository.saveAndFlush(newEntity);
-
-        // Disable prev report
-        prevEntity.ifPresent(e -> e.setActive(false));
+        storeReport(newEntity, prevEntity);
 
         return newEntity;
     }
@@ -259,21 +251,22 @@ public class JpaReportService {
         // New uuid directory
         final Path destination = reportsDir.resolve(uuid.toString());
 
-        // Copy history from prev report
-        final Optional<Path> historyO = prevEntity
-            .flatMap(e -> copyHistory(reportsDir.resolve(e.getUuid().toString()), uuid.toString()))
-            .or(Optional::empty);
-
-        // Add CI executor information
-        var safeExecutorInfo = addExecutionInfo(
-            resultDirs.get(0),
-            executorInfo,
-            baseUrl + str(reportsDir.resolve(uuid.toString())) + "/index.html",
-            uuid
-        );
-
-        var reportUrl = join(baseUrl, cfg.reports().dir(), uuid.toString()) + "/";
+        final Path tmpHistory = reportsDir.resolve("history").resolve(uuid.toString());
+        final String reportUrl = join(baseUrl, cfg.reports().dir(), uuid.toString()) + "/";
+        ReportEntity storedEntity = null;
         try {
+            // Copy history from prev report
+            final Optional<Path> historyO = prevEntity
+                .flatMap(e -> copyHistory(reportsDir.resolve(e.getUuid().toString()), tmpHistory));
+
+            // Add CI executor information
+            var safeExecutorInfo = addExecutionInfo(
+                resultDirs.get(0),
+                executorInfo,
+                baseUrl + str(reportsDir.resolve(uuid.toString())) + "/index.html",
+                uuid
+            );
+
             // Add history to results if exists
             final List<Path> resultDirsToGenerate = historyO
                 .map(history -> (List<Path>) ImmutableList.<Path>builder().addAll(resultDirs).add(history).build())
@@ -283,55 +276,61 @@ public class JpaReportService {
             reportGenerator.generate(destination, resultDirsToGenerate, reportUrl);
 
             log.info("Report '{}' generated according to results '{}'", destination, resultDirsToGenerate);
+
+            // New report entity
+            final ReportEntity newEntity = ReportEntity.builder()
+                .uuid(uuid)
+                .path(reportPath)
+                .createdDateTime(LocalDateTime.now(ZoneOffset.UTC))
+                .url(reportUrl)
+                .level(prevEntity.map(e -> e.getLevel() + 1).orElse(0L))
+                .active(true)
+                .size(ReportEntity.sizeKB(destination))
+                .buildUrl(
+                    // Взять Build Url
+                    ofNullable(safeExecutorInfo.getBuildUrl())
+                        // Or Build Name
+                        .or(() -> ofNullable(safeExecutorInfo.getBuildName()))
+                        // Or Executor Name
+                        .or(() -> ofNullable(safeExecutorInfo.getName()))
+                        // Or Executor Type
+                        .orElse(safeExecutorInfo.getType())
+                )
+                .build();
+
+            storeReport(newEntity, prevEntity);
+            storedEntity = newEntity;
         } finally {
-
-            // Delete tmp history
-            historyO.ifPresent(h -> deleteQuietly(h.toFile()));
+            deleteQuietly(tmpHistory.toFile());
+            // No row names the folder of a report that is not stored, so the scheduled cleanup never finds it
+            if (storedEntity == null) {
+                deleteQuietly(destination.toFile());
+            }
         }
-
-        // New report entity
-        final ReportEntity newEntity = ReportEntity.builder()
-            .uuid(uuid)
-            .path(reportPath)
-            .createdDateTime(LocalDateTime.now(ZoneOffset.UTC))
-            .url(reportUrl)
-            .level(prevEntity.map(e -> e.getLevel() + 1).orElse(0L))
-            .active(true)
-            .size(ReportEntity.sizeKB(destination))
-            .buildUrl(
-                // Взять Build Url
-                ofNullable(safeExecutorInfo.getBuildUrl())
-                    // Or Build Name
-                    .or(() -> ofNullable(safeExecutorInfo.getBuildName()))
-                    // Or Executor Name
-                    .or(() -> ofNullable(safeExecutorInfo.getName()))
-                    // Or Executor Type
-                    .orElse(safeExecutorInfo.getType())
-            )
-            .build();
-
-        // Add request mapping
-        redirection.mapRequestTo(newEntity.getPath(), reportsDir.resolve(uuid.toString()).toString());
-
-        // Persist
-        handleMaxHistory(newEntity);
-        repository.saveAndFlush(newEntity);
-
-        // Disable prev report
-        prevEntity.ifPresent(e -> e.setActive(false));
 
         // Only after the report is stored: a failed generation can be repeated with the same results
         if (clearResults) {
             resultDirs.forEach(r -> deleteQuietly(r.toFile()));
         }
 
-        return newEntity;
+        return storedEntity;
     }
 
     ///// PRIVATE /////
 
     //region Private
-    private void handleMaxHistory(ReportEntity created) {
+    // Rows first, in one flush; link and folders of older reports only after the database accepted them
+    private void storeReport(ReportEntity created, Optional<ReportEntity> previous) {
+        final List<ReportEntity> trimmed = handleMaxHistory(created);
+        previous.ifPresent(e -> e.setActive(false));
+        repository.saveAndFlush(created);
+
+        redirection.mapRequestTo(created.getPath(), reportsDir.resolve(created.getUuid().toString()).toString());
+        trimmed.forEach(e -> deleteQuietly(reportsDir.resolve(e.getUuid().toString()).toFile()));
+    }
+
+    // Deletes only the rows, returns them for the caller to delete their folders
+    private List<ReportEntity> handleMaxHistory(ReportEntity created) {
         var max = cfg.reports().historyLevel();
 
         if (created.getLevel() >= max) { // Check reports count in history
@@ -349,26 +348,26 @@ public class JpaReportService {
                 final var toDelete = allReports.stream().skip(max).toList();
                 toDelete.forEach(e -> {
                     log.info("Report '{}' will be deleted", e);
-                    deleteQuietly(reportsDir.resolve(e.getUuid().toString()).toFile());
                     repository.delete(e);
                 });
 
                 // Update level (safety)
                 created.setLevel(Math.max(created.getLevel() - (long) toDelete.size(), 0L));
+                return toDelete;
             }
         }
+        return List.of();
     }
 
     @SneakyThrows
-    private Optional<Path> copyHistory(Path reportPath, String prevReportWithHistoryUuid) {
+    private Optional<Path> copyHistory(Path reportPath, Path tmpHistory) {
         // History dir in report dir
         final Path sourceHistory = reportPath.resolve("history");
 
         // If History dir exists
         if (Files.exists(sourceHistory) && Files.isDirectory(sourceHistory)) {
-            // Create tmp history dir
-            final Path tmpHistory = reportsDir.resolve("history").resolve(prevReportWithHistoryUuid);
-            FileUtils.moveDirectoryToDirectory(sourceHistory.toFile(), tmpHistory.toFile(), true);
+            // Copy, not move: the previous report keeps its trends
+            FileUtils.copyDirectoryToDirectory(sourceHistory.toFile(), tmpHistory.toFile());
             log.info("Report '{}' history is '{}'", reportPath, tmpHistory);
             return Optional.of(tmpHistory);
         } else {
