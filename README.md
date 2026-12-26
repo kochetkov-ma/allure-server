@@ -54,9 +54,9 @@ unpacked results and the generated reports. `/ext` is optional and holds externa
 (`-Dloader.path=/ext`).
 
 Images are also published to GitHub Container Registry (GHCR) at
-`ghcr.io/kochetkov-ma/allure-server`: release tags (e.g. `:latest` and the version
-tag) are pushed by the release workflow, and a separate image is built and pushed
-for every branch push.
+`ghcr.io/kochetkov-ma/allure-server`: a release pushes `:latest` and the version tag. A push to
+`master`, or a manual run of the Branch Image workflow on any branch, pushes a separate `linux/amd64`
+image tagged `<last release>-<branch>.<run number>`. Pushes to other branches publish nothing.
 
 ### Kubernetes
 
