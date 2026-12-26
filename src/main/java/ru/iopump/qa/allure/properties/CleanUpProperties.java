@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.stream.Stream;
@@ -41,12 +42,13 @@ public class CleanUpProperties {
         this.minAge = concat(Stream.of(ageDays), this.paths.stream().map(PathCleanUpItem::getAgeDays)).min(naturalOrder()).orElse(0);
     }
 
+    // Edge dates are UTC, like ReportEntity#getCreatedDateTime
     public LocalDateTime getClosestEdgeDate() {
-        return LocalDateTime.now().minusDays(this.minAge);
+        return LocalDateTime.now(ZoneOffset.UTC).minusDays(this.minAge);
     }
 
     public LocalDateTime getEdgeDate() {
-        return LocalDateTime.now().minusDays(this.ageDays);
+        return LocalDateTime.now(ZoneOffset.UTC).minusDays(this.ageDays);
     }
 
     public boolean isNotDryRun() {
@@ -65,7 +67,7 @@ public class CleanUpProperties {
         }
 
         public LocalDateTime getEdgeDate() {
-            return LocalDateTime.now().minusDays(this.ageDays);
+            return LocalDateTime.now(ZoneOffset.UTC).minusDays(this.ageDays);
         }
     }
 }
