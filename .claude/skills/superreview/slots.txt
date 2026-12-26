@@ -1,0 +1,90 @@
+# Values of this review. An edit here changes no file: /brewcode:superreview-setup upgrade "<what changed>" does.
+@@ PROJECT_NAME
+allure-server
+@@ ARBITER_AGENT
+general-purpose
+@@ SCOPE_AGENT
+task-tracker
+@@ TRACKER_LABEL
+GitHub issues; .claude/features board (read-only)
+@@ SPEC_LOCATION
+.claude/features/tasks/*/spec*.md, .claude/features/tasks/*/design.md, the linked GitHub issue
+@@ PLAN_LOCATION
+.claude/features/**
+@@ POLICY_LOCATION
+AGENTS.md, CONTRIBUTING.md, GOVERNANCE.md, docs/COMPATIBILITY.md, .claude/rules/*.md
+@@ TEAM_NOTE
+running deployments and external plugins of other people consume the surfaces below
+@@ PATHSPEC
+'src/**' '*.gradle' 'gradle.properties' 'gradle/**' 'migration.sql' 'tailwind.config.js' '*Dockerfile' '.dockerignore' 'docker-compose*.yml' 'Dockerrun.aws.json' '.helm/**' '.github/**' 'config/**' ':(exclude)src/main/resources/static/js/*.min.js' ':(exclude)src/main/resources/plugins/**'
+@@ BOARD_DIRS
+'.claude/features'
+@@ TASK_ID_RE
+(T|BUG|M)-[A-Z0-9]+(-[A-Z0-9]+)*
+@@ FILE_GROUP_MAP
+| Group | Paths | Agent |
+|---|---|---|
+| web | `src/main/java/ru/iopump/qa/allure/web/**`, `src/test/java/ru/iopump/qa/allure/web/**`, `src/main/jte/**`, `src/main/frontend/**`, `src/main/resources/static/**`, `src/main/resources/icons/**`, `tailwind.config.js` | `allure-web` |
+| build | `*.gradle`, `gradle.properties`, `gradle/**`, `config/**`, `Dockerfile`, `.dockerignore`, `docker-compose*.yml`, `Dockerrun.aws.json`, `.helm/**`, `.github/**`, `src/main/resources/loader.properties`, `README.md`, `docs/**` | `allure-build` |
+| backend | the rest of `src/**`, `migration.sql` | `allure-backend` |
+| other | every other path | DEGRADED -> Explore |
+@@ RULE_POINTER_TABLE
+| File | What it decides |
+|---|---|
+| `AGENTS.md` | base branch, wrapper, generated files |
+| `CONTRIBUTING.md` | build, form of tests, commits, pins, what is not accepted |
+| `GOVERNANCE.md` | what outranks what when a change is weighed |
+| `docs/COMPATIBILITY.md` | the published REST and configuration contract |
+| `.claude/convention/reference-patterns.md` | which code to copy and which not |
+| `.claude/convention/testing-conventions.md` | bases and helpers of tests |
+| `.claude/convention/project-architecture.md` | where things live, build and migration traps |
+| `.claude/rules/tasks.md` | how the task board is changed |
+@@ FOCUS_TABLE
+| Rank | Focus |
+|---|---|
+| 1 | Correctness |
+| 2 | Architecture and borders |
+| 3 | Reuse |
+| 4 | Pinned versions |
+| 5 | Business requirements |
+
+Emphasis: small repository with one maintainer, prefer the smallest change.
+@@ SHARED_SURFACES_TABLE
+| Surface | Paths | Who depends on it |
+|---|---|---|
+| REST API | `src/main/java/ru/iopump/qa/allure/controller/**`, `src/main/java/ru/iopump/qa/allure/model/**` | CI plugins and scripts of users |
+| Settings | `src/main/resources/application.yaml`, `src/main/java/ru/iopump/qa/allure/properties/**` | every running deployment |
+| Plugin interface | `src/main/java/ru/iopump/qa/allure/helper/plugin/AllureServerPlugin.java`, `Dockerfile` | plugin jars in `/ext` |
+| Database schema | `src/main/java/ru/iopump/qa/allure/entity/**`, `migration.sql` | live H2 and PostgreSQL databases |
+| Access rules | `src/main/java/ru/iopump/qa/allure/security/SecurityConfiguration.java` | API, pages and report content |
+| Dependencies | `build.gradle`, `gradle/dependencies.gradle` | build, image and plugins |
+| Workflows | `.github/workflows/**` | releases on Docker Hub and GHCR |
+| Helm chart | `.helm/allure-server/**` | Kubernetes deployments |
+@@ GATES
+gate build . gradlew ./gradlew build
+@@ PROJECT_INVARIANTS_TABLE
+| Invariant | This project | Drift signal |
+|---|---|---|
+| Planned scale | One server per team, `replicaCount: 1` (`.helm/allure-server/values.yaml`); one maintainer in spare time (`GOVERNANCE.md`); number of users: not stated in this project | `intent#scale`: queues, distributed locks, sharding or caches for a load nobody named |
+| Testing policy | JUnit 5 and AssertJ; a pull request keeps at least 38 test classes and 255 tests, 0 failures, 0 skips (`CONTRIBUTING.md`) | `intent#tests`: a testable change without a test, a disabled test, a final assertion that is only `isNotNull()` |
+| Dependency policy | Exact pins, no Node toolchain, no dependency where a few lines do (`CONTRIBUTING.md`) | `intent#deps`: `package.json`, a range or `latest`, a version on a Spring Cloud starter |
+| File layout policy | Generated YouTrack code and `static/css/app.css` stay out of Git; a refactor needs prior discussion (`CONTRIBUTING.md`) | `intent#files`: a hand-edited file under `build/generated/`, a committed `app.css`, moved files nobody asked for |
+| Architecture stance | Compatibility of the REST API, property names and `/ext` plugin loading outranks almost everything; simple wins (`GOVERNANCE.md`) | `intent#arch`: a renamed field, path or property without a deprecation path, a changed Docker launcher |
+@@ DRIFT_EXAMPLES_TABLE
+| Rule | Looks like here |
+|---|---|
+| `intent#scope` | A page fix that also reformats other classes in `web/` |
+| `intent#deps` | A JS bundler or npm package next to the Tailwind standalone binary of `build.gradle` |
+| `intent#indirection` | An interface with one implementation around `ResultService` or `JpaReportService` |
+| `intent#policy` | A changed path or DTO field of `/api/result` or `/api/report` without a deprecation path and a release note |
+| `intent#tests` | A new `/app` mutation with only a `@WebMvcTest`, although slices do not prove the access rule |
+| `intent#skip` | A new setting in `application.yaml` that `README.md` and `docs/DOCKERHUB.md` do not mention |
+@@ EVIDENCE_COMMANDS_BASH
+```bash
+git diff --stat origin/master...HEAD
+git log --format='%h %s' origin/master..HEAD
+git status --short
+git diff --name-status --diff-filter=A origin/master...HEAD
+git diff origin/master...HEAD -- build.gradle gradle/dependencies.gradle gradle/testing.gradle
+git ls-files 'src/test/java/*Test.java' | wc -l
+```

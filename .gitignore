@@ -1,7 +1,5 @@
 # Local-only editor/tooling config
-/.claude/
 /CLAUDE.md
-/.sembleignore
 
 /.gradle
 /.idea
@@ -68,5 +66,17 @@ CA.pem
 # Local browser-tool scratch artifacts
 /.playwright-mcp/
 
-# brewcode:semble
-.claude/semble/
+# Claude Code setup is shared, its working files are not
+!/.claude/
+!/.mcp.json
+!/.sembleignore
+.claude/settings.local.json
+.claude/scheduled_tasks*
+.claude/agent-memory*/
+.claude/logs/
+.claude/plans/
+.claude/reports/
+.claude/tasks/
+.claude/worktrees/
+.claude/teams/*/trace.*
+.claude/**/__pycache__/

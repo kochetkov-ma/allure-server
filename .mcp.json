@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "semble_code": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--python",
+        ">=3.10,<3.15",
+        "--from",
+        "semble[mcp]==0.9.2",
+        "semble",
+        "--content",
+        "code",
+        "docs",
+        "config"
+      ],
+      "alwaysLoad": true
+    }
+  }
+}
