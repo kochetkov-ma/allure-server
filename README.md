@@ -298,7 +298,7 @@ Once per day the scheduler started and remove old reports with age better then `
 
 Besides, if specified `allure.clean.paths` items with fields `path` and `ageDays`
 all reports with path = `allure.clean.paths[].path` will be removed based on separate max age
-from `allure.clean.paths[].ageDays`
+from `allure.clean.paths[].ageDays`. Without `ageDays` such an item uses the global `allure.clean.ageDays`; up to version `3.0.1` a missing value counted as 0 days and deleted every report of that path
 
 **_Example:_**
 
@@ -542,7 +542,7 @@ Defaults are the ones shipped in `src/main/resources/application.yaml`.
 | `allure.clean.time` | `ALLURE_CLEAN_TIME` | `HH[:mm][:ss]` | `00:00` | Daily run time, server local time |
 | `allure.clean.age-days` | `ALLURE_CLEAN_AGE_DAYS` | int | `90` | Global retention in days, excluding paths listed below |
 | `allure.clean.paths[0].path` | `ALLURE_CLEAN_PATHS_0_PATH` | string | `manual_uploaded` | Report path with its own retention |
-| `allure.clean.paths[0].age-days` | `ALLURE_CLEAN_PATHS_0_AGE_DAYS` | int | `30` | Retention for that path |
+| `allure.clean.paths[0].age-days` | `ALLURE_CLEAN_PATHS_0_AGE_DAYS` | int | `30` | Retention for that path. If you set only the path, the global `allure.clean.age-days` applies; up to `3.0.1` a missing value counted as 0 days and deleted every report of that path |
 
 #### Authentication
 
