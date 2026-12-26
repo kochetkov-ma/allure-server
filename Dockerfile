@@ -28,7 +28,7 @@ RUN chmod +x gradlew \
 # Minimal JRE 25 Alpine with a non-root user. Inherits the /ext plugin loader
 # convention: drop plugin JARs under /ext and PropertiesLauncher picks them up.
 ###############################################################################
-FROM eclipse-temurin:25-jre-alpine
+FROM eclipse-temurin:25.0.5.1_2-jre-alpine-3.24
 # Fixed uid/gid 1000 so the data-volume chown note below is deterministic.
 # busybox wget (bundled in Alpine) powers the HEALTHCHECK — no extra package needed.
 RUN apk add --no-cache tzdata ca-certificates \
