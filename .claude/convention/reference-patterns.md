@@ -38,7 +38,7 @@ last_updated: "2026-12-26"
 |---|---|---|
 | Unpack an upload | `src/main/java/ru/iopump/qa/allure/service/ResultService.java::unzipAndStore` | single owner of the zip-slip and zip-bomb checks; the overload takes another target folder |
 | UUID from a request | `src/main/java/ru/iopump/qa/allure/service/PathUtil.java::UUID_PATTERN` | validate at the boundary: `ResultService` resolves the string to a folder and deletes it unchecked |
-| Another way to create a report | `src/main/java/ru/iopump/qa/allure/service/JpaReportService.java::uploadReport` | also map the redirect, trim history, switch the previous one off; plugins run only in `generate`, so branding is an explicit call |
+| Another way to create a report | `src/main/java/ru/iopump/qa/allure/service/JpaReportService.java::uploadReport` | store through `storeReport`: rows first, then the link and the folders of trimmed reports, else a failed save loses them; plugins run only in `generate`, so branding is an explicit call |
 | Report links | `src/main/java/ru/iopump/qa/allure/web/ReportsWebController.java::loadRows` | `generateUrl` takes `reports().dir()`, `generateLatestUrl` takes `reports().path()`; swapped arguments compile and give dead links |
 | Change of results | `src/main/java/ru/iopump/qa/allure/web/ResultsWebController.java::generate` | `@CacheEvict` of `results` on the handler (8 of them); GET /api/result is cached without expiry. Reports are not cached: the scheduled cleanup deletes them past every handler |
 | New report plugin | `src/main/java/ru/iopump/qa/allure/helper/plugin/BrandingPlugin.java::BrandingPlugin` | created by classpath scan, not by Spring: no-arg constructor, beans only through `Context.beanFactory()` |
