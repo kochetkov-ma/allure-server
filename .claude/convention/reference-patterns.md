@@ -40,7 +40,7 @@ last_updated: "2026-12-26"
 | UUID from a request | `src/main/java/ru/iopump/qa/allure/service/PathUtil.java::UUID_PATTERN` | validate at the boundary: `ResultService` resolves the string to a folder and deletes it unchecked |
 | Another way to create a report | `src/main/java/ru/iopump/qa/allure/service/JpaReportService.java::uploadReport` | also map the redirect, trim history, switch the previous one off; plugins run only in `generate`, so branding is an explicit call |
 | Report links | `src/main/java/ru/iopump/qa/allure/web/ReportsWebController.java::loadRows` | `generateUrl` takes `reports().dir()`, `generateLatestUrl` takes `reports().path()`; swapped arguments compile and give dead links |
-| Change of results or reports | `src/main/java/ru/iopump/qa/allure/web/ResultsWebController.java::generate` | `@CacheEvict` on the handler (15 of them); GET /api/result is cached without expiry |
+| Change of results | `src/main/java/ru/iopump/qa/allure/web/ResultsWebController.java::generate` | `@CacheEvict` of `results` on the handler (8 of them); GET /api/result is cached without expiry. Reports are not cached: the scheduled cleanup deletes them past every handler |
 | New report plugin | `src/main/java/ru/iopump/qa/allure/helper/plugin/BrandingPlugin.java::BrandingPlugin` | created by classpath scan, not by Spring: no-arg constructor, beans only through `Context.beanFactory()` |
 
 ## Web, REST, settings
@@ -60,7 +60,6 @@ last_updated: "2026-12-26"
 | Seen in | Why | Instead |
 |---|---|---|
 | `src/main/java/ru/iopump/qa/allure/entity/ReportEntity.java::ReportEntity` | `@Data` on an entity; `version` is the data format (1 = UTC), not a lock; `size` is KB while the page rows use bytes | `src/main/java/ru/iopump/qa/allure/entity/UserEntity.java::UserEntity` |
-| `src/main/java/ru/iopump/qa/allure/controller/AllureReportController.java::getAllCached` | called through `this`, so `@Cacheable` never applies | `src/main/java/ru/iopump/qa/allure/service/SystemSettingsService.java::self` |
 | `src/main/java/ru/iopump/qa/allure/properties/TmsProperties.java::TmsProperties` | `@Data` prints the token in `toString` | `src/main/java/ru/iopump/qa/allure/properties/BasicProperties.java::BasicProperties` excludes the secret |
 | `src/main/java/ru/iopump/qa/allure/helper/plugin/youtrack/MarkdownStatisticModel.java::Row` | field `passed` holds the Failed column and `failed` the Passed one | go by the table head and `src/main/java/ru/iopump/qa/allure/helper/plugin/YouTrackPlugin.java::launchResultsToMarkdownStatisticModel` |
 | `src/main/java/ru/iopump/qa/allure/web/ReportsWebController.java::requireNonEmptyZip` | one of 4 private copies, this one lacks the content-type check | `src/main/java/ru/iopump/qa/allure/web/ResultsWebController.java::requireNonEmptyZip` |

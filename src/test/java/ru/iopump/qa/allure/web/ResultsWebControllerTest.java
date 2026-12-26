@@ -3,10 +3,14 @@ package ru.iopump.qa.allure.web;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.cache.CacheType;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.autoconfigure.core.AutoConfigureCache;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -42,6 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     value = ResultsWebController.class,
     excludeAutoConfiguration = {SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class}
 )
+@AutoConfigureCache(cacheProvider = CacheType.SIMPLE) // the slice default is a no-op cache
 @Import({WebExceptionAdvice.class, WebConfiguration.class, RedirectConfiguration.class, JteAutoConfiguration.class})
 @EnableConfigurationProperties(AllureProperties.class)
 class ResultsWebControllerTest {
@@ -56,6 +61,9 @@ class ResultsWebControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private CacheManager cacheManager;
 
     @MockitoBean
     private ResultService resultService;
@@ -144,6 +152,33 @@ class ResultsWebControllerTest {
             .as("generate success: flash level must be 'success'")
             .isEqualTo(LEVEL_SUCCESS);
         verify(reportService).generate(any(), any(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    @DisplayName("should evict the results cache when POST /generate succeeds")
+    void generate_evictsResultsCache() throws Exception {
+        // GIVEN — a cached list of results and a service that generates the report
+        Cache results = cacheManager.getCache("results");
+        results.put("key", "stale");
+        assertThat(results.get("key", String.class))
+            .as("test precondition: the results cache must store values")
+            .isEqualTo("stale");
+        ReportEntity entity = new ReportEntity();
+        entity.setUuid(UUID.fromString(VALID_UUID));
+        when(reportService.generate(any(), any(), anyBoolean(), any(), any())).thenReturn(entity);
+        when(resultService.getStoragePath()).thenReturn(Path.of("allure/results"));
+
+        // WHEN — form post with valid reportPath and resultUuids
+        mockMvc.perform(post("/app/results/generate")
+                .contentType("application/x-www-form-urlencoded")
+                .param("reportPath", "main")
+                .param("resultUuids", VALID_UUID))
+            .andExpect(redirectedUrl(REDIRECT_RESULTS));
+
+        // THEN — the stale entry is gone
+        assertThat(results.get("key"))
+            .as("results cache entry after the generation")
+            .isNull();
     }
 
     // ─────────────────────────── delete ───────────────────────────────────────

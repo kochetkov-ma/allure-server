@@ -4,10 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.cache.CacheType;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.autoconfigure.core.AutoConfigureCache;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.HttpStatus;
@@ -24,14 +28,20 @@ import ru.iopump.qa.allure.service.ApiTokenService;
 import ru.iopump.qa.allure.service.JpaReportService;
 import ru.iopump.qa.allure.service.ResultService;
 
+import java.nio.file.Path;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,6 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     controllers = AllureReportController.class,
     excludeAutoConfiguration = {SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class}
 )
+@AutoConfigureCache(cacheProvider = CacheType.SIMPLE) // the slice default is a no-op cache
 @Import(GlobalExceptionHandler.class)
 @EnableConfigurationProperties(AllureProperties.class)
 class AllureReportControllerTest {
@@ -58,6 +69,9 @@ class AllureReportControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private CacheManager cacheManager;
 
     @MockitoBean
     private JpaReportService reportService;
@@ -277,5 +291,70 @@ class AllureReportControllerTest {
         assertThat(problem)
             .as("ProblemDetail must contain errors entry")
             .containsKey("errors");
+    }
+
+    // ─────────────────────────────────── cache ────────────────────────────────────────
+
+    @Test
+    @DisplayName("should return the current reports when they changed outside the controller between two GETs")
+    void getAllReports_changedOutsideController_returnsCurrentReports() throws Exception {
+        // GIVEN — the scheduled cleanup removes one report and another one appears after the first GET
+        when(reportService.getAll())
+            .thenReturn(List.of(report(EXISTING_UUID)))
+            .thenReturn(List.of(report(MISSING_UUID)));
+
+        // WHEN
+        List<String> before = getReportUuids();
+        List<String> after = getReportUuids();
+
+        // THEN
+        assertThat(before)
+            .as("report uuids of the first GET")
+            .containsExactly(EXISTING_UUID);
+        assertThat(after)
+            .as("report uuids of the GET after the change")
+            .containsExactly(MISSING_UUID);
+    }
+
+    @Test
+    @DisplayName("should evict the results cache when a report is generated")
+    void generateReport_validRequest_evictsResultsCache() throws Exception {
+        // GIVEN — a cached list of results and a valid request
+        Cache results = cacheManager.getCache(AllureResultController.CACHE);
+        results.put("key", "stale");
+        assertThat(results.get("key", String.class))
+            .as("test precondition: the results cache must store values")
+            .isEqualTo("stale");
+        when(resultService.getStoragePath()).thenReturn(Path.of("allure/results"));
+        when(reportService.generate(any(), any(), anyBoolean(), any(), any())).thenReturn(report(EXISTING_UUID));
+        ReportSpec spec = new ReportSpec();
+        spec.setPath(new String[]{"main"});
+        ReportGenerateRequest req = new ReportGenerateRequest();
+        req.setReportSpec(spec);
+        req.setResults(List.of(EXISTING_UUID));
+
+        // WHEN
+        mockMvc.perform(post("/api/report")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isCreated());
+
+        // THEN
+        assertThat(results.get("key"))
+            .as("results cache entry after the generation")
+            .isNull();
+    }
+
+    ///// helpers /////
+
+    private static ReportEntity report(String uuid) {
+        return ReportEntity.builder().uuid(UUID.fromString(uuid)).path("main").url("").build();
+    }
+
+    private List<String> getReportUuids() throws Exception {
+        String body = mockMvc.perform(get("/api/report"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).findValuesAsText("uuid");
     }
 }
