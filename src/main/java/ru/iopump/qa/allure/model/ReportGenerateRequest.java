@@ -12,8 +12,8 @@ import lombok.NonNull;
 import ru.iopump.qa.allure.service.PathUtil;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Data
@@ -31,12 +31,12 @@ public class ReportGenerateRequest {
     @NotEmpty(message = "results must not be empty")
     List<@NotBlank(message = "result UUID must not be blank") @Pattern(regexp = PathUtil.UUID_PATTERN, message = "result UUID must match UUID pattern") String> results;
     /**
-     * Delete result after generation.
+     * Delete source results after successful generation.
      */
     boolean deleteResults = true;
 
     @JsonIgnore
     public List<Path> getResultsAsPath(@NonNull Path baseResultDir) {
-        return results.stream().map(p -> baseResultDir.resolve(Paths.get(p))).collect(Collectors.toUnmodifiableList());
+        return results.stream().map(p -> baseResultDir.resolve(UUID.fromString(p).toString())).collect(Collectors.toUnmodifiableList());
     }
 }
