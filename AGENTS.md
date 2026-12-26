@@ -4,3 +4,5 @@
 - Use the Gradle wrapper: `./gradlew build` (Java 25 toolchain). Do not skip tests or add a Node toolchain.
 - Do not edit or commit generated YouTrack code or the generated Tailwind stylesheet. Change the source and regenerate as described in the contribution guide.
 - Setup maintenance covers agent guidance and the contribution guide. Keep product code, release workflows, branch rules, and CI unchanged.
+
+After every finished large task run `/memory-sync` (Claude Code only).
