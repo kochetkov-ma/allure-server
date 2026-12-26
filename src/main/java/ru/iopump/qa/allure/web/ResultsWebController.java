@@ -140,7 +140,7 @@ public class ResultsWebController {
             final ExecutorInfo executorInfo = buildExecutorInfo(form);
             final String reportPath = String.join("/", form.reportPath());
             final List<Path> resultDirs = form.resultUuids().stream()
-                .map(uuid -> resultService.getStoragePath().resolve(uuid))
+                .map(uuid -> resultService.getStoragePath().resolve(UUID.fromString(uuid).toString()))
                 .collect(Collectors.toUnmodifiableList());
 
             final ReportEntity entity = reportService.generate(

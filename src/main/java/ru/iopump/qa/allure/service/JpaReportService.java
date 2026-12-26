@@ -287,9 +287,6 @@ public class JpaReportService {
 
             // Delete tmp history
             historyO.ifPresent(h -> deleteQuietly(h.toFile()));
-            if (clearResults) {
-                resultDirs.forEach(r -> deleteQuietly(r.toFile()));
-            }
         }
 
         // New report entity
@@ -322,6 +319,11 @@ public class JpaReportService {
 
         // Disable prev report
         prevEntity.ifPresent(e -> e.setActive(false));
+
+        // Only after the report is stored: a failed generation can be repeated with the same results
+        if (clearResults) {
+            resultDirs.forEach(r -> deleteQuietly(r.toFile()));
+        }
 
         return newEntity;
     }
