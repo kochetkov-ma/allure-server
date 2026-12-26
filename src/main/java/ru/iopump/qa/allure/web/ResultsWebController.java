@@ -125,7 +125,7 @@ public class ResultsWebController {
      * {@link JpaReportService#generate} call — REST endpoints stay untouched.
      */
     @PostMapping("/generate")
-    @CacheEvict(value = {"reports", "results"}, allEntries = true)
+    @CacheEvict(value = "results", allEntries = true)
     public String generate(@Valid @ModelAttribute("form") GenerateForm form,
                            BindingResult errors,
                            RedirectAttributes flash) {

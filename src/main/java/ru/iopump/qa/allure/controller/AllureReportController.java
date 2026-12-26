@@ -15,7 +15,6 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,7 +53,6 @@ import static ru.iopump.qa.allure.helper.Util.url;
 @Validated
 @RequestMapping(path = "/api/report")
 public class AllureReportController {
-    final static String CACHE = "reports";
     private static final String ZIP_MIME = "application/zip";
     private static final String ZIP_MIME_X = "application/x-zip-compressed";
 
@@ -69,13 +67,12 @@ public class AllureReportController {
     @Operation(summary = "Get generated allure reports")
     @GetMapping
     public Collection<ReportResponse> getAllReports(@RequestParam(required = false) String path) {
-        return StreamUtil.stream(getAllCached())
+        return StreamUtil.stream(allReports())
             .filter(i -> path == null || i.getPath().startsWith(path))
             .collect(Collectors.toUnmodifiableSet());
     }
 
-    @Cacheable(CACHE) // caching results
-    public Collection<ReportResponse> getAllCached() {
+    private Collection<ReportResponse> allReports() {
         return StreamUtil.stream(reportService.getAll())
             .map(entity -> new ReportResponse(
                 entity.getUuid(),
@@ -89,7 +86,7 @@ public class AllureReportController {
     @Operation(summary = "Generate report")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @CacheEvict(value = {CACHE, AllureResultController.CACHE}, allEntries = true) // update results cache
+    @CacheEvict(value = AllureResultController.CACHE, allEntries = true) // results may be deleted
     public ReportResponse generateReport(@RequestBody @Valid ReportGenerateRequest reportGenerateRequest) throws IOException {
 
         final ReportEntity reportEntity = reportService.generate(
@@ -113,7 +110,6 @@ public class AllureReportController {
     @Operation(summary = "Upload allure-report.zip with generated allure report files")
     @PostMapping(value = "{reportPath}", consumes = {"multipart/form-data"})
     @ResponseStatus(HttpStatus.CREATED)
-    @CacheEvict(value = CACHE, allEntries = true) // update results cache
     public ReportResponse uploadReport(
         @PathVariable("reportPath") @NonNull @NotBlank(message = "reportPath must not be blank") String reportPath,
         @Parameter(description = "File as multipart body. File must be an zip archive and not be empty. Nested type is 'application/zip'",
@@ -141,7 +137,6 @@ public class AllureReportController {
 
     @Operation(summary = "Clear all history reports")
     @DeleteMapping("/history")
-    @CacheEvict(value = CACHE, allEntries = true)
     public Collection<ReportResponse> deleteAllHistory() {
         return reportService.clearAllHistory().stream()
             .map(entity -> new ReportResponse(
@@ -160,7 +155,6 @@ public class AllureReportController {
     })
     @DeleteMapping("/{uuid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @CacheEvict(value = CACHE, allEntries = true)
     public void deleteReport(
         @Parameter(description = "UUID of the report to delete", required = true)
         @PathVariable @NotBlank @Pattern(regexp = PathUtil.UUID_PATTERN) String uuid
@@ -170,7 +164,6 @@ public class AllureReportController {
 
     @Operation(summary = "Delete all reports or older than date in epoch seconds")
     @DeleteMapping
-    @CacheEvict(value = CACHE, allEntries = true)
     public Collection<ReportResponse> deleteAll(@RequestParam(required = false) Long seconds) throws IOException {
         Collection<ReportEntity> deleted;
         if (seconds == null) {

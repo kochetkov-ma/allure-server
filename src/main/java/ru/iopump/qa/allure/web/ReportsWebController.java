@@ -7,7 +7,6 @@ import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -70,7 +69,6 @@ public class ReportsWebController {
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @CacheEvict(value = "reports", allEntries = true)
     public String upload(@RequestParam("path") String rawPath,
                          @RequestPart("file") MultipartFile file,
                          RedirectAttributes flash) {
@@ -107,7 +105,6 @@ public class ReportsWebController {
     }
 
     @DeleteMapping("/{uuid}")
-    @CacheEvict(value = "reports", allEntries = true)
     public String delete(@PathVariable("uuid") @NotBlank String uuid, RedirectAttributes flash) {
         try {
             reportService.deleteByUuid(uuid);
@@ -131,7 +128,6 @@ public class ReportsWebController {
     }
 
     @PostMapping("/bulk-delete")
-    @CacheEvict(value = "reports", allEntries = true)
     public String bulkDelete(@Valid @NotEmpty @RequestParam("uuids") List<UUID> uuids, RedirectAttributes flash) {
         int deleted = 0;
         int failed = 0;
