@@ -385,13 +385,12 @@ public class JpaReportService {
         executorInfo.setReportUrl(reportUrl);
 
         if (StringUtils.isBlank(executorInfo.getName())) {
-            executorInfo.setName("Remote executor");
+            executorInfo.setName(StringUtils.isBlank(executorInfo.getReportName())
+                ? "Allure server generated " + LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                : "Remote executor");
         }
         if (StringUtils.isBlank(executorInfo.getType())) {
             executorInfo.setType("CI");
-        }
-        if (StringUtils.isBlank(executorInfo.getReportName())) {
-            executorInfo.setName("Allure server generated " + LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
         }
         if (StringUtils.isBlank(executorInfo.getReportName())) {
             executorInfo.setReportName(uuid.toString());

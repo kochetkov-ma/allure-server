@@ -11,7 +11,7 @@ last_updated: "2026-12-26"
 
 | Need | Copy from | Trap |
 |---|---|---|
-| Form of every test | `src/test/java/ru/iopump/qa/allure/service/PasswordChangeServiceTest.java` | package-private class (37 of 39); name `subject_outcome`, `_whenCondition` optional; section comments say what: `// GIVEN — a persisted user` (30 of 39); helpers last, under `///// helpers /////` |
+| Form of every test | `src/test/java/ru/iopump/qa/allure/service/PasswordChangeServiceTest.java` | package-private class (all but 2); name `subject_outcome`, `_whenCondition` optional; section comments say what: `// GIVEN — a persisted user` (most tests); helpers last, under `///// helpers /////` |
 | Page controller | `src/test/java/ru/iopump/qa/allure/web/AdminUsersControllerTest.java` | slice without security: import both advices, both web configurations and `JteAutoConfiguration`, else no view or no flash |
 | REST controller | `src/test/java/ru/iopump/qa/allure/controller/AllureResultControllerTest.java` | import `GlobalExceptionHandler`, assert the problem+json body |
 | Any `@WebMvcTest` | `src/test/java/ru/iopump/qa/allure/web/SignInControllerTest.java` | always mock `ApiTokenService` and `CurrentUserProvider` (10 of 10), else the context does not start |

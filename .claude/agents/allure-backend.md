@@ -51,6 +51,6 @@ Shared files, all edited by you:
 
 - While you work: `./gradlew test --tests "ru.iopump.qa.allure.service.ResultServiceTest"` with your class; it must end with `BUILD SUCCESSFUL`.
 - Before you return: `./gradlew build` with exit code 0. Send the output to a file outside the repository and read its end, a clean build prints over 500 lines.
-- `grep 'class="counter"' build/reports/tests/test/index.html` then shows tests, failures, skipped and duration. A pull request needs at least 255 tests, 0 failures, 0 skipped and at least 38 test classes; there are 39, so removing two classes fails the rule.
+- `grep 'class="counter"' build/reports/tests/test/index.html` then shows tests, failures, skipped and duration. A pull request needs at least 255 tests, 0 failures, 0 skipped and at least 38 test classes, so count them before you remove one.
 - `Unable to download toolchain` for version 25 means that Gradle does not find a JDK 25 on this machine. Add `-Porg.gradle.java.installations.paths=<home of a JDK 25>`; never lower the version in the build.
 - All tests run on H2, but PostgreSQL is supported too. After a change of an entity, a query or `migration.sql`, say in the return that PostgreSQL is unproven, or prove it with the database of `docker-compose.yml`.
