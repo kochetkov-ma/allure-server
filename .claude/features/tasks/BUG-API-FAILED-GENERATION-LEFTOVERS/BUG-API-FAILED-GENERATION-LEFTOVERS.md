@@ -1,9 +1,9 @@
 ---
 id: BUG-API-FAILED-GENERATION-LEFTOVERS
 title: A failed report generation leaves traces and loses history
-status: todo
+status: progress
 priority: P2
-owner:
+owner: kochetkov-ma
 epic:
 spec: short
 created: 2026-12-26
