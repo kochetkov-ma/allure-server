@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -50,7 +51,7 @@ public class CleanUpServiceConfiguration implements SchedulingConfigurer {
                 pair.getKey().getCreatedDateTime(),
                 Duration.between(
                     pair.getKey().getCreatedDateTime(),
-                    LocalDateTime.now()
+                    LocalDateTime.now(ZoneOffset.UTC)
                 ).toDays(),
                 pair.getValue())
         ).collect(Collectors.joining(", "));
@@ -71,8 +72,9 @@ public class CleanUpServiceConfiguration implements SchedulingConfigurer {
                 log.info("CleanUp parameters: " + cleanUpProperties);
             }
 
+            // One day more: old-format rows hold server time, up to 14 h ahead of UTC; age is checked exactly below
             final Collection<ReportEntity> candidatesCleanUp = repository
-                .findAllByCreatedDateTimeIsBefore(cleanUpProperties.getClosestEdgeDate());
+                .findAllByCreatedDateTimeIsBefore(cleanUpProperties.getClosestEdgeDate().plusDays(1));
 
             if (log.isDebugEnabled()) {
                 log.debug("CleanUp. All reports: " + repository.findAll().stream()

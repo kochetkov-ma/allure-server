@@ -99,7 +99,9 @@ public class ReportEntity {
         // The newest version save data in zero UTC time zone
         if (version <= 0) {
             // Old versions save data in system time zone. Convert to zero UTC
-            return createdDateTime.atZone(ZoneOffset.systemDefault()).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+            // Repeated hour of a DST change -> later instant, so cleanup never sees report as too old
+            return createdDateTime.atZone(ZoneOffset.systemDefault()).withLaterOffsetAtOverlap()
+                .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         }
         return createdDateTime;
     }
