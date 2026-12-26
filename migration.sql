@@ -7,7 +7,7 @@
 -- version 2.10.0
 -- New column
 ALTER TABLE REPORT_ENTITY
-    ADD COLUMN BUILD_URL varchar(255) NOT NULL DEFAULT ''
+    ADD COLUMN IF NOT EXISTS BUILD_URL varchar(255) NOT NULL DEFAULT '';
 
 -- version 2.11.0
 -- Auth tables (app_user, app_api_token, app_system_settings). Idempotent so it
