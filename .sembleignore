@@ -1,0 +1,62 @@
+# brewcode-meta: version=8.4.2 content_version=7.0.0 generated_by=brewcode:semble-setup
+# What semble must not index, on top of .gitignore in the same folder; the last matching line wins.
+# Edit freely, an edited file is never overwritten. Worth adding: second copies of a code tree, long changelogs.
+
+# Claude Code working files
+.claude/tmp/
+.claude/reports/
+.claude/worktrees/
+.claude/backups/
+.claude/logs/
+.claude/projects/
+.claude/history/
+.claude/file-history/
+.claude/shell-snapshots/
+.claude/todos/
+
+# Build output and vendored code
+target/
+coverage/
+htmlcov/
+.gradle/
+.astro/
+.turbo/
+.parcel-cache/
+.nuxt/
+.svelte-kit/
+.output/
+.docusaurus/
+.terraform/
+.dart_tool/
+_site/
+vendor/
+third_party/
+bower_components/
+.yarn/
+Godeps/
+
+# Generated text
+*.min.js
+*.min.css
+*.bundle.js
+*.map
+pnpm-lock.yaml
+
+# A line like `!logo.png` or `!package-lock.json` in .gitignore forces that file into the index
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.pdf
+*.woff
+*.woff2
+*.ttf
+*.zip
+*.gz
+*.jar
+*.sqlite
+package-lock.json
+*.lock
+go.sum

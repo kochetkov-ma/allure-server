@@ -1,0 +1,50 @@
+{
+  "version": "8.4.2",
+  "content_version": "8.1.0",
+  "generated_by": "brewtools:task-board-setup",
+  "last_updated": "2026-12-26",
+  "cap": 30,
+  "archive": 30,
+  "vars": {
+    "repoName": "allure-server",
+    "domains": [
+      "API",
+      "WEB",
+      "BUILD"
+    ],
+    "lang": "English",
+    "domainAgents": [
+      {
+        "agent": "allure-backend",
+        "domains": [
+          "API"
+        ],
+        "specialty": "REST API, services, data, security, plugins"
+      },
+      {
+        "agent": "allure-web",
+        "domains": [
+          "WEB"
+        ],
+        "specialty": "pages, JTE templates, htmx, Tailwind"
+      },
+      {
+        "agent": "allure-build",
+        "domains": [
+          "BUILD"
+        ],
+        "specialty": "Gradle, Docker, Helm, workflows, user docs"
+      }
+    ]
+  },
+  "files": {
+    "features/TRACKER.md": "fe31b42faed09d646ed7a25faba4694da750b13f7ada029257df973dc7e02a6f",
+    "features/tasks.mjs": "fab6d75249e2042f66f688b4c0be8c4c0ea2e507eba42de65fb5e1a4409335a5",
+    "features/templates/task.md": "ddaecdeb4504827a691938adbd79b713fb4da590199016998ba53be203dea778",
+    "features/templates/spec.md": "0dd491516b32607493d2742479cbb7245ee5ef0319246be796912a6b2ebab0c8",
+    "agents/task-tracker.md": "3cc34080c71ba2852492d1e428ef7f3e77358c1d18cc3b2f66e51df37ff61da6",
+    "skills/task-board/SKILL.md": "7c3b74b0c6da67d0729714ee9df1368256ead660357c01735451977420f3a89a",
+    "skills/task-spec/SKILL.md": "cde4e264ac160610837e99e8fc9bda07d1047cca55403ed43d78a0fb1ff574dc",
+    "rules/tasks.md": "02b153fddd041d2c253eb48c8d00be9a21fe593f75913ea7bebb46c697c198d4"
+  }
+}

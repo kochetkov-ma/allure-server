@@ -1,0 +1,5 @@
+!/tasks/
+!/archive/
+/tasks/*/local/
+/archive/*/local/
+*.tmp

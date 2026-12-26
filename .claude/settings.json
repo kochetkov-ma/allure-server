@@ -1,0 +1,42 @@
+{
+  "enabledMcpjsonServers": [
+    "semble_code"
+  ],
+  "permissions": {
+    "allow": [
+      "mcp__semble_code__search",
+      "mcp__semble_code__find_related"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-deadline-guard.mjs"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/agent-deadline-cleanup.mjs"
+            ],
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
