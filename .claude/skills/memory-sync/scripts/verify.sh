@@ -402,9 +402,12 @@ do_start() {
       if (r != "") print $1, $2, p, r, ($5 == "" ? "general-purpose" : $5), ln, hit }
     END { print unread + 0 > (R "unread"); if (bad) exit 3 }' "$run/list.tsv" > "$run/due.tsv" || die "awk cannot search the files"
   : > "$run/due.docs"; [ "$pol" = docs ] || { echo 0 > "$run/unread"; awk -F'\t' '$1 == "doc"' "$run/due.tsv" > "$run/due.docs"; awk -F'\t' '$1 != "doc"' "$run/due.tsv" > "$run/x"; mv "$run/x" "$run/due.tsv"; }
-  awk -F'\t' -v s="$scope" -v only="$only" -v skip="$skip" '
-    s == "named" && ($4 == "never read" || $1 == "memory") { next }
-    only != "" && !index(only, "," $1 ",") || skip != "" && index(skip, "," $1 ",") { next } { print }' "$run/due.tsv" > "$run/take.tsv"
+  # limit.txt = instruction files that `only=` and `out=` leave to this run, due or not: final allows an old copy or a moved fact there.
+  : > "$run/limit.txt"
+  awk -F'\t' -v s="$scope" -v only="$only" -v skip="$skip" -v may="$run/limit.txt" '
+    only != "" && !index(only, "," $1 ",") || skip != "" && index(skip, "," $1 ",") { next }
+    FILENAME == ARGV[1] { if ($1 != "doc" && $2 == "edit") print $3 > may; next }
+    s == "named" && ($4 == "never read" || $1 == "memory") { next } { print }' "$run/list.tsv" "$run/due.tsv" > "$run/take.tsv"
   unknown < "$run/list.tsv"
   awk '/^LINK\t/' "$run/list.tsv.broken"
   d="${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/rules"; if [ -e "$d" ]; then find -H "$d" -type l ! -exec test -e {} \; -print | sed "s/^/LINK$TAB/"; fi
@@ -553,7 +556,7 @@ do_final() {
   local run p k w a b n x tag
   run="$1"; need_run "$run"; shift; rc=0
   # OUTSIDE: a file that changed during this run and that this run may not edit.
-  { awk -F'\t' '$3 ~ /^(edit|people|model)$/ { print $4 }' "$run/units.tsv"; awk -F'\t' '$1 != "doc" && $2 == "edit" { print $3 }' "$run/list.tsv"; } | sort -u > "$run/may.txt"
+  awk -F'\t' '$3 ~ /^(edit|people|model)$/ { print $4 }' "$run/units.tsv" | sort -u - "$run/limit.txt" > "$run/may.txt"
   awk -F'\t' '$2 ~ /memory$/ { d = $4; sub(/[^\/]*$/, "", d); print d }' "$run/units.tsv" | sort -u > "$run/homes.txt"
   { cut -f2- "$run/dirty0.tsv"; dirty_paths; cat "$run/base.txt"; } | sort -u | sums | sort > "$run/now.tsv"
   sort -u "$run/dirty0.tsv" "$run/base.tsv" > "$run/then.tsv"

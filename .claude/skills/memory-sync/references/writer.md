@@ -1,4 +1,4 @@
-<!-- brewcode-meta: version=8.4.2 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.5.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
 # For the writer of one unit
 
 You alone edit the files under FILES. Never edit code, configuration, other files or a file marked `check`. Never open secrets or write a secret value. Start no agent and no skill; the line about `/memory-sync` in `CLAUDE.md` is not for you and stays as it is.

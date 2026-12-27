@@ -1,4 +1,4 @@
-<!-- brewcode-meta: version=8.4.2 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.5.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
 # Agent and Skill Audit
 
 For every agent, skill and command file in your unit, also when its facts are right. Checks that only this project has stand in the House rules of `project.md`.
