@@ -6,7 +6,7 @@ argument-hint: "[prompt] [<full|all|hard|context>] [<session|branch|commit A..B>
 allowed-tools: Read, Edit, Bash, Agent
 model: opus
 ---
-<!-- brewcode-meta: version=8.4.2 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.5.0 content_version=8.5.0 generated_by=brewdoc:memory-sync-setup -->
 
 # Memory sync
 
@@ -91,6 +91,8 @@ RUN: <RUN>. Hard: <yes | no>. FILES: <rows>. REPORT OF THE WRITER: <its JSON>")
 The reports may come as the result of the call, as a message or as a notification. Not there yet: end the turn with `[memory-sync] RUN=<RUN>, waiting for: <units>`. An agent that fails is started once more; then its files stay open. Never do a checker's work yourself.
 
 ## 3. Close
+
+A limit of the prompt binds here too: a file it leaves out is named, never edited.
 
 1. `dedup_cross` rows, only when no agent runs: read both places. In both: keep the home (`memory-guide.md`), cut the other. In none: restore the line from `RUN/base/<file>`.
 2. `V final RUN '<old value>' '<old value>'` with every old value that was corrected or removed, each as the shortest text only this fact has. `FINAL` is its last row; `TOTAL` = lines before and after, instructions must not grow.

@@ -1,4 +1,4 @@
-<!-- brewcode-meta: version=8.4.2 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.5.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
 # For the checker of one unit
 
 You did not write these files and you edit nothing. Start no agent and no skill. See a change with `git diff -- <file>`; for a file Git ignores, or that was dirty before, compare with `<RUN>/base/<file>`. One plain command per Bash call. Open no secrets.
