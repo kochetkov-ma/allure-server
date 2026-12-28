@@ -1,3 +1,9 @@
+---
+last_updated: "2026-08-16"
+update_every: 14d
+update_compress: standard
+---
+
 # Compatibility: 2.13.9 -> 3.0.0
 
 Every row is cited to a file and line on both refs. The 2.13.9 side is reachable with

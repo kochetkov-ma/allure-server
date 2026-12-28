@@ -6,7 +6,7 @@ argument-hint: "[prompt] [<full|all|hard|context>] [<session|branch|commit A..B>
 allowed-tools: Read, Edit, Bash, Agent
 model: opus
 ---
-<!-- brewcode-meta: version=8.5.0 content_version=8.5.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.6.0 content_version=8.6.0 generated_by=brewdoc:memory-sync-setup -->
 
 # Memory sync
 
@@ -26,10 +26,11 @@ You make this project's instruction files true, then smaller. All together they 
 | the documentation, in clear words | as `full`, whatever the project says | `docs` |
 | `context`, "without documentation" | no documentation in this run | `context` |
 | a limit: "only rules", "leave the agents alone" | the kinds of files it leaves | `only=rule` or `out=agent,command` |
+| single files: "only CLAUDE.md" | of the files above only these, also a document the project leaves out | `file=<path from the project folder>`, once per file |
 
-- You start it yourself, nobody typed it: `named`, no other word.
+- You start it yourself without words: `named`, no other word. Words you give count as if typed.
 - `full` alone never becomes `docs`. With `POLICY context` say in the report: "Documentation was left alone. For one run: `/memory-sync full with documentation`; for good: `/brewdoc:memory-sync-setup upgrade, include documentation`."
-- Kinds: `claude-md agents-md local rule skill command agent style convention team prompt review e2e own import memory agent-memory`, facts checked only: `settings hook workflow mcp ci board`, documents: `doc`. A limit to single files: leave the other rows out and name them as open in `mark`.
+- Kinds: `claude-md agents-md local rule skill command agent style convention team prompt review e2e own import memory agent-memory`, facts checked only: `settings hook workflow mcp ci board`, documents: `doc`.
 - The rest of the prompt is the focus: it orders the work, never drops a file.
 
 Start the final report with one line in the user's language: `<words> (<named in the prompt | by meaning | default | started by Claude>): <files, focus, limits>`.
@@ -54,8 +55,9 @@ Below `V` = `bash "${CLAUDE_SKILL_DIR}/scripts/verify.sh"` and `RUN` = the print
 | `IN-SYNC` | `V mark RUN`, report "already in sync" with the `STALE-DOC` rows, end. If the row names other files that are due, say that only the limited part is in sync |
 | `SELF` | few files: step 2a. Its rows, and those of `UNIT`: path, lines, treatment, reason |
 | `UNIT <n> <owner>` | step 2b |
-| `MORE` | after `mark` run `V start` again with the words of this run, but without `all`, `hard`, `seen=` and terms, until this row stays away; focus, limits and Hard: yes stay in the briefs, and a hard run treats `SELF` as one unit of 2b. A `named` run ends here: report the rest, the next `/memory-sync` takes it. An interrupted run goes on the same way |
+| `MORE` | until this row stays away: after `mark` run `V start` again, with only the `file=` words as printed, or, if it prints none, with the words of this run without `all`, `hard`, `seen=` and terms; focus, limits and Hard: yes stay in the briefs, and a hard run treats `SELF` as one unit of 2b. A `named` run ends here: report the rest, the next `/memory-sync` takes it. An interrupted run goes on the same way |
 | `ROOT=` | the shell stands outside the project folder: paths count from the printed one, name it in every brief |
+| `SKIP` | a file named with `file=` that is not taken, and why: say so |
 | `NOTE` | a submodule or a repository inside this one changed: its content is not followed, say so. Files of it that you edit are committed there |
 | `POLICY`, `NO-RECORD` | whether documents are taken; first sync on this machine, so everything counts as never read |
 | `BROKEN`, `OVER`, `LINK`, `UNKNOWN`, `STALE-DOC` | dead reference; a `MEMORY.md` too long to load whole; dead link of an instruction file; folder below `.claude/` without a treatment; document that is out of date and not in this run. Fix `BROKEN` in files of this run, report the rest |
@@ -92,7 +94,7 @@ The reports may come as the result of the call, as a message or as a notificatio
 
 ## 3. Close
 
-A limit of the prompt binds here too: a file it leaves out is named, never edited.
+A limit of the prompt binds here too: a file it leaves out is named, never edited; what the `update_protocol:` of a file leaves alone stays, leftover copies too.
 
 1. `dedup_cross` rows, only when no agent runs: read both places. In both: keep the home (`memory-guide.md`), cut the other. In none: restore the line from `RUN/base/<file>`.
 2. `V final RUN '<old value>' '<old value>'` with every old value that was corrected or removed, each as the shortest text only this fact has. `FINAL` is its last row; `TOTAL` = lines before and after, instructions must not grow.
@@ -102,7 +104,7 @@ A limit of the prompt binds here too: a file it leaves out is named, never edite
    - `LANG`: added words in another alphabet. `Language:` in `project.md` allows them, else rewrite them.
    - `OUTSIDE`: a file changed or disappeared that this run may not edit: say so, undo nothing.
 3. Run the commands that `project.md` names for after an edit, no other build or test. You edited after a check: `V check` again and read `git diff -- <file>` of each such file; more than two files: one checker.
-4. `V mark RUN <open files>` records the rest as in sync; `MARKED` gives both numbers, a file read only for one term may stay unread. Open = a `FAIL`, a refused edit, a claim of the checker that nobody settled, a `check` file with a wrong fact that still stands. Dead scripts of the project and proposals are report lines, not open files. `OLD-TEXT <file>`: Git does not hold the text this run replaced, its copy lies there until the system clears its temporary folder: name it in the report.
+4. `V mark RUN <open files>` records the rest as in sync and sets `last_updated` in files read whole that have `update_every` or were edited; `MARKED` gives both numbers, a file read only for one term may stay unread. Open = a `FAIL`, a refused edit, a claim of the checker that nobody settled, a `check` file with a wrong fact that still stands. Dead scripts of the project and proposals are report lines, not open files. `OLD-TEXT <file>`: Git does not hold the text this run replaced, its copy lies there until the system clears its temporary folder: name it in the report.
 
 A refused `Edit` whose text says how to send it again: do exactly that, once. Any other refused `Edit` is not repeated: the file stays open and the report gives the line. In `claude -p` add that edits below `.claude/` need `--permission-mode auto`.
 

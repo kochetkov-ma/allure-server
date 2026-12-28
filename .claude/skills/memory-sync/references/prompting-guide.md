@@ -1,4 +1,4 @@
-<!-- brewcode-meta: version=8.5.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.6.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
 # Prompting Quality Guide
 
 For instruction files only. `claude` = Claude instructions, `openai-only` = the Codex projection, `both` = either. Name models by alias (`opus`, `sonnet`, `haiku`, `fable`). Vendor pages in the legend (checked 2026-12-22) are evidence, not authority over house budgets, tests, review and consent.

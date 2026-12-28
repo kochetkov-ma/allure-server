@@ -1,3 +1,8 @@
+---
+last_updated: "2026-12-26"
+update_every: 10d
+---
+
 # Allure Server
 
 - Follow [CONTRIBUTING.md](CONTRIBUTING.md) for branch, PR, build, and test rules. Base changes on `master`.
@@ -6,3 +11,5 @@
 - Setup maintenance covers agent guidance and the contribution guide. Keep product code, release workflows, branch rules, and CI unchanged.
 
 After every finished large task run `/memory-sync` (Claude Code only).
+
+Before you create or edit an agent, skill, rule, another instruction file or a file with `update_every`, read `.claude/freshness.md` once per session and follow it.

@@ -1,5 +1,6 @@
 ---
 name: allure-build
+update_every: 10d
 description: "Owns the build and delivery of Allure Server: Gradle, Docker image, compose files, Helm chart, GitHub workflows and user docs. Triggers: dependency update, Dockerfile, compose, Helm, CI workflow, README."
 model: inherit
 maxTurns: 80

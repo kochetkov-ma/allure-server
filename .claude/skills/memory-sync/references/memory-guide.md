@@ -1,4 +1,4 @@
-<!-- brewcode-meta: version=8.5.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.6.0 content_version=8.6.0 generated_by=brewdoc:memory-sync-setup -->
 # Memory Guide
 
 Where a fact belongs, how to shorten it, what is never kept.
@@ -36,7 +36,7 @@ A fact lives in one layer: the narrowest one that still covers every reader, so 
 | Agent file | what the agent owns, its boundary, output and handoffs | project rules, another agent's work, a skill's procedure |
 | Skill file | a named procedure with its phases | standing constraints |
 
-A new fact that matches no row is dropped. Claude Code reads `AGENTS.md` only where no `CLAUDE.md` or `CLAUDE.local.md` exists, unless its Project instructions setting adds it; other tools read it too.
+A new fact that matches no row is dropped. Claude Code reads `AGENTS.md` only where no `CLAUDE.md` or `CLAUDE.local.md` exists, unless its Project instructions setting adds it; other tools read it too. Codex reads `AGENTS.override.md` instead of the `AGENTS.md` beside it.
 
 User scope = `${CLAUDE_CONFIG_DIR:-~/.claude}` (its CLAUDE.md and `rules/`): REPORT, never edit. With `CLAUDE_CONFIG_DIR` set, `~/.claude/CLAUDE.md` and `~/.claude/rules` do not load (2.1.347+) unless the profile links or imports them; an import through a link outside the project asks for approval. A line there proves a duplicate only if this profile loads that file.
 
@@ -44,7 +44,7 @@ User scope = `${CLAUDE_CONFIG_DIR:-~/.claude}` (its CLAUDE.md and `rules/`): REP
 
 A duplicate is the same fact in two files, in any wording, or a pointer that repeats what it points at. The home is the narrowest layer that covers every reader; on a tie the first of rule, CLAUDE.md, convention, agent or skill file, memory dir. If every reader of the copy loads the home anyway, delete the copy; else it becomes a pointer in the words of the file, never a shorter restatement.
 
-Not duplicates: a narrower fact with detail the home lacks, an exception stated where it applies, a subtree that overrides the default.
+Not duplicates: a narrower fact with detail the home lacks, an exception stated where it applies, a subtree that overrides the default, a copy in `AGENTS.override.md`, `.codex/` or `.agents/`, whose readers do not load the home.
 
 ## Compression
 
