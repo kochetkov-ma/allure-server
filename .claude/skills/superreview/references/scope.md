@@ -1,7 +1,7 @@
 ---
 doc_type: llm
-version: "8.4.2"
-content_version: "8.1.1"
+version: "8.6.0"
+content_version: "8.5.1"
 generated_by: "brewcode:superreview-setup"
 last_updated: "2026-12-26"
 ---

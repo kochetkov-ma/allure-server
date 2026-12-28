@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Script side of /memory-sync; paths count from the project folder. Modes:
-# list [docs] | start [named|all|hard] [full|docs|context] [seen=RUN] [only=KIND,..] [out=KIND,..] < terms | check RUN FILE.. | final RUN [OLD-VALUE..] | mark RUN [OPEN-FILE..] | memory-dir
+# list [docs] | start [named|all|hard] [full|docs|context] [seen=RUN] [only=KIND,..] [out=KIND,..] [file=PATH ..] < terms | check RUN FILE.. | final RUN [OLD-VALUE..] | mark RUN [OPEN-FILE..] | memory-dir
 set -euo pipefail
 export LC_ALL=C
 
@@ -15,6 +15,9 @@ TAB="$(printf '\t')" NEW=""
 KITS='brewcode:superreview-setup|brewcode:semble-setup|brewtools:task-board-setup|brewtools:agent-deadline-setup|brewdoc:memory-sync-setup'
 KINDS=' claude-md agents-md local rule skill command agent style convention team prompt review e2e own import memory agent-memory settings hook workflow mcp ci board doc '
 SECRET_RE='AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|(password|passwd|secret|token|api[_-]?key)[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/+_-]{12,}'
+
+# Rules and skills of other tools; their readers do not load `.claude/`.
+OTHERS='(^|/)[.](codex|agents)/(rules|skills)/'
 
 LOAD='function load(f, a,   l) { while ((getline l < f) > 0) a[l] = 1 }'
 
@@ -57,8 +60,24 @@ sums() {
     | awk 'NF > 2 { c = $1 ":" $2; sub(/^[0-9]+ [0-9]+ /, ""); print c "\t" $0 }' || die "cannot checksum the files"
   printf '%s\n' "$all" | while IFS= read -r p; do if [ -n "$p" ] && [ ! -e "$p" ]; then printf 'GONE\t%s\n' "$p"; fi; done
 }
-# Those of the paths on stdin that Git ignores; each is asked alone, one in a submodule or behind a link stops a whole call.
-ignored() { local p; while IFS= read -r p; do if [ -n "$p" ] && g check-ignore -q -- "$p" 2>/dev/null; then printf '%s\n' "$p"; fi; done; }
+# The same for those files on stdin whose frontmatter has `last_updated`, without its value: a new date alone is no change. $1 = folder of the run.
+undated() {
+  local d="$1/undated"
+  rm -rf -- "$d"; mkdir "$d"
+  awk -v d="$d/" '{ f = $0; n = at = 0
+      while ((getline s < f) > 0) { n++; if (n == 1 ? s !~ /^---[[:space:]]*$/ : s ~ /^---[[:space:]]*$/) break; if (s ~ /^last_updated:/) { at = n; break } }
+      close(f); if (!at) next
+      n = 0; while ((getline s < f) > 0) print (++n == at ? "last_updated:" : s) > (d NR)
+      close(f); close(d NR); print NR "\t" f > (d "names") }' || die "awk cannot read the dates"
+  if [ -f "$d/names" ]; then (cd "$d" && cut -f1 names | xargs cksum) | awk 'FILENAME == ARGV[1] { i = index($0, "\t"); name[substr($0, 1, i - 1)] = substr($0, i + 1); next } { print $1 ":" $2 "\t" name[$3] }' "$d/names" - || die "cannot checksum the files"; fi
+}
+# Those of the paths on stdin that Git ignores: one call, but one path in a submodule or behind a link stops it, then each is asked alone.
+ignored() {
+  local all p rc=0
+  all=$(cat); p=$(printf '%s\n' "$all" | tr '\n' '\0' | g check-ignore -z --stdin 2>/dev/null | tr '\0' '\n') || rc=$?
+  if [ "$rc" -le 1 ]; then if [ -n "$p" ]; then printf '%s\n' "$p"; fi; return 0; fi
+  printf '%s\n' "$all" | while IFS= read -r p; do if [ -n "$p" ] && g check-ignore -q -- "$p" 2>/dev/null; then printf '%s\n' "$p"; fi; done
+}
 # Paths of dirty and untracked files, from the project folder; a rename gives both names.
 dirty_paths() {
   local p
@@ -95,11 +114,13 @@ classify() {
     /(^|\/)\.claude\// { r = $0; sub(/^(.*\/)?\.claude\//, "", r) }
     b == "CLAUDE.md" && (r == "" || r == b) { out("claude-md", "edit"); next }
     b == "CLAUDE.local.md" && r == "" { out("local", "edit"); next }
-    b == "AGENTS.md" && (r == "" || r == b) { out("agents-md", "edit"); next }
+    (b == "AGENTS.md" || b == "AGENTS.override.md") && (r == "" || r == b) { out("agents-md", "edit"); next }
     b == "REVIEW.md" && r == "" { out("review", "edit"); next }
     $0 == ".mcp.json" { out("mcp", "check", "configuration"); next }
     /^\.github\/workflows\/[^\/]*\.ya?ml$/ { out("ci", "check", "CI code"); next }
+    r == "" && match($0, /(^|\/)\.(codex|agents)\/(rules|skills)\/.*\.md$/) { out($0 ~ /\.(codex|agents)\/rules\// ? "rule" : "skill", "edit"); next }
     r == "" { next }
+    r == "freshness.md" { out("prompt", "check", "kit of brewcode:freshness-setup"); next }
     r ~ /^skills\/memory-sync\// { if (r == "skills/memory-sync/references/project.md") out("own", "edit"); next }
     r == "brewpage-history.md" { out("secret", "out", "holds owner keys"); next }
     r ~ /^rules\/.*\.md$/ { out("rule", "edit"); next }
@@ -231,8 +252,9 @@ make_list() {
   # Git knows which `build` and `dist` are products; without it both are left out. A skill may have any of these names.
   if ! in_git; then made=dist; fi
   find . '(' -name node_modules -o -name .git -o -path '*/.claude/reports' -o -path '*/.codex/reports' -o -path '*/.claude/worktrees' \
-    -o '(' -name .next -o -name vendor -o -name .venv -o -name "$made" -o -name "${made/dist/build}" ')' ! -path '*/.claude/*' ')' -prune -o '(' -type f -o -type l ')' \
-    '(' -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name REVIEW.md -o -name .mcp.json -o -path '*/.claude/*' -o -name .claude -o -path './.github/workflows/*' ')' -print \
+    -o '(' -name .next -o -name vendor -o -name .venv -o -name "$made" -o -name "${made/dist/build}" ')' ! -path '*/.claude/*' ! -path '*/.codex/skills/*' ! -path '*/.agents/skills/*' ')' -prune -o '(' -type f -o -type l ')' \
+    '(' -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name AGENTS.override.md -o -name REVIEW.md -o -name .mcp.json -o -path '*/.claude/*' -o -name .claude -o -path './.github/workflows/*' \
+      -o -type f -name '*.md' '(' -path '*/.codex/rules/*' -o -path '*/.codex/skills/*' -o -path '*/.agents/rules/*' -o -path '*/.agents/skills/*' ')' ')' -print \
     2> "$1.err" > "$1.find" || { [ -s "$1.err" ] && ! grep -qv 'Permission denied' "$1.err"; } || { cat "$1.err" >&2; die "find cannot list the project"; }
   if [ -s "$1.err" ]; then cat "$1.err" >&2; fi
   # A link to a folder is followed one level, a Markdown file behind a link counts at its own place; one that leads nowhere is a finding.
@@ -241,17 +263,20 @@ make_list() {
     if [ ! -L "$p" ]; then printf '%s\n' "$p"; elif [ -d "$p" ]; then find "$p/" -type f | sed 's|//*|/|g' | tee -a "$1.links"
     elif [ -e "$p" ]; then printf '%s\n' "$p" | tee -a "$1.links"; else printf 'LINK\t%s\n' "$p" >> "$1.broken"; fi; done | sort -u > "$1.all" || die "cannot follow the links"
   while IFS= read -r p; do q=$(real "$p"); case "$q" in "$PWD"/*.md) printf '%s\t%s\n' "$p" "${q#"$PWD"/}" ;; esac; done < "$1.links" \
-    | awk -F'\t' '$2 !~ /(^|\/)\.(codex|agents|cursor|gemini)\/|(^|\/)GEMINI\.md$|(^|\/)copilot-instructions\.md$/' > "$1.targets"
+    | awk -F'\t' '$2 ~ /(^|\/)\.(codex|agents)\/(rules|skills)\// || $2 !~ /(^|\/)\.(codex|agents|cursor|gemini)\/|(^|\/)GEMINI\.md$|(^|\/)copilot-instructions\.md$/' > "$1.targets"
   as_git "$1.all" "$1.links" "$1.targets"
   : > "$1.to"
-  # A folder that Git ignores holds copies; `.claude` itself does not count, a global ignore often names it.
-  sed -n -e 's|^\(.*\)/\.claude/.*|\1|p' -e '/\.claude\//!s|^\(.*\)/[^/]*$|\1|p' "$1.all" | sort -u > "$1.dirs"; : > "$1.ignored"
+  # A folder that Git ignores holds copies; `.claude` and its like do not count, a global ignore often names them.
+  sed -nE -e 's#^(.*)/\.(claude|(codex|agents)/(rules|skills))/.*#\1#p' -e '/\.(claude|(codex|agents)\/(rules|skills))\//!s#^(.*)/[^/]*$#\1#p' "$1.all" | sort -u > "$1.dirs"; : > "$1.ignored"
   if in_git; then sed 's|$|/|' "$1.dirs" | ignored > "$1.ignored"; fi
+  # What Git ignores in `.codex/` and `.agents/` was installed there; a link to it is only checked.
+  : > "$1.foreign"; if in_git; then { grep -E "$OTHERS" "$1.all" || true; } | ignored > "$1.foreign"; fi
   awk -v ig="$1.ignored" 'BEGIN { while ((getline d < ig) > 0) bad[++n] = d }
-    { for (i = 1; i <= n; i++) if (index($0, bad[i]) == 1) next; print }' "$1.all" | classify > "$1.raw"
+    { for (i = 1; i <= n; i++) if (index($0, bad[i]) == 1) next; print }' "$1.all" | classify \
+    | awk -F'\t' -v ff="$1.foreign" "$LOAD"'BEGIN { OFS = "\t"; load(ff, no) } $3 in no { $2 = "out"; $4 = "Git ignores it" } { print }' > "$1.raw"
   # The target takes the place of a row that nobody would read: Claude loads the text through the link.
-  awk -F'\t' -v to="$1.to" 'FILENAME == ARGV[1] { row[++n] = $0; at[n] = $3; if ($1 == "secret" || $2 !~ /^(out|state|name)$/) have[$3] = 1; if ($2 == "edit") ed[$3] = 1; next }
-    !($1 in ed) { next } { print $1 > to } !($2 in have) { have[$2] = now[$2] = 1; add[++m] = "import\tedit\t" $2 "\tlinked by " $1 }
+  awk -F'\t' -v to="$1.to" -v ff="$1.foreign" "$LOAD"'BEGIN { load(ff, no) } FILENAME == ARGV[1] { row[++n] = $0; at[n] = $3; if ($1 == "secret" || $2 !~ /^(out|state|name)$/) have[$3] = 1; if ($2 == "edit") ed[$3] = 1; next }
+    !($1 in ed) || ($2 in no) { next } { print $1 > to } !($2 in have) { have[$2] = now[$2] = 1; add[++m] = "import\tedit\t" $2 "\tlinked by " $1 }
     END { for (i = 1; i <= n; i++) if (!(at[i] in now)) print row[i]; for (i = 1; i <= m; i++) print add[i] }' "$1.raw" "$1.targets" > "$1.x" || die "awk cannot follow the links"; mv "$1.x" "$1.raw"
   # Links and our kits are checked, never edited; private memory counts only where Git holds it; a CI file only with a prompt.
   if in_git; then g ls-files -- '*agent-memory*'; fi > "$1.tracked"
@@ -281,11 +306,22 @@ make_list() {
     cut -f3 "$1" "$1.raw" | sort -u | comm -13 - "$1.md" | while IFS= read -r p; do if [ -f "$p" ] && [ ! -L "$p" ]; then printf '%s\n' "$p"; fi; done | class_docs > "$1.docs"
     awk -F'\t' '{ t = $2; w = $4; if (t != "out") { for (i = 0; i < 10 && (getline s < $3) > 0; i++) if (tolower(s) ~ /do not edit|auto-?generated|generated (by|from)/) { t = "out"; w = "generated" } close($3) } print $1 "\t" t "\t" $3 "\t" w }' "$1.docs" >> "$1"
   fi
-  # An imported document for people keeps its tone; then the project's own rows win, the first that matches.
+  # Generated files and skills of skills-lock.json are only checked; an imported document for people keeps its tone; then the project's own rows win, the first that matches.
   card_rows > "$1.card"
   awk -F'\t' -v card="$1.card" '
+    # A comment that says so, or a line that begins with it: a rule about generated files is none.
+    function made(f,   s, i, r) {
+      for (i = 0; i < 20 && (getline s < f) > 0; i++) { s = tolower(s); if (s ~ /generated_by/) continue
+        if (s ~ /^[ \t]*<!--.*(generated|do not edit)/ || s ~ /^[ \t>*_#\/]*(this (file|document) (is|was) |auto-?|automatically )?generated (by|from) / || s ~ /^[ \t>*_#\/]*(generated.*do not edit|do not edit.*generated (by|from)|this (file|document) (is|was) (auto-?|automatically )?generated)/) { r = 1; break } }
+      close(f); return r + 0 }
+    function locked(f,   r, s, n) {
+      if (f !~ /(^|\/)\.(claude|codex|agents)\/skills\/[^\/]+\//) return 0
+      r = f; sub(/\.(claude|codex|agents)\/skills\/.*/, "", r); n = substr(f, length(r) + 1); sub(/^[^\/]*\/skills\//, "", n); sub(/\/.*/, "", n)
+      if (!(r in lock)) { lock[r] = ""; while ((getline s < (r "skills-lock.json")) > 0) lock[r] = lock[r] s; close(r "skills-lock.json"); sub(/^.*"skills"[ \t]*:/, "", lock[r]); gsub(/"[ \t]*:[ \t]*\{/, "\":{", lock[r]) }
+      return index(lock[r], "\"" n "\":{") }
     BEGIN { while ((getline l < card) > 0) { split(l, c, "\t"); rx[++n] = c[1]; tr[n] = c[2]; ow[n] = c[3]; wy[n] = c[4]; no[n] = "NOTE line " c[5] ": `" c[6] "` matches no file" } OFS = "\t" }
     { b = tolower($3); sub(/.*\//, "", b); own = ""
+      if ($2 == "edit" && $1 !~ /^(own|doc)$/) { if (locked($3)) { $2 = "check"; $4 = "installed, skills-lock.json" } else if (made($3)) { $2 = "check"; $4 = "generated" } }
       if ($1 == "import" && $2 == "edit" && b ~ /^(readme|contributing)/) $2 = "people"
       for (i = n; i; i--) if (rx[i] == "kind=" $1 || (rx[i] !~ /^kind=/ && $3 ~ rx[i])) { hit[i] = f = i }
       if (f) { $2 = tr[f]; own = ow[f]; if (wy[f] != "") $4 = wy[f]; f = 0 }
@@ -320,7 +356,8 @@ broken_refs() {
         case "$tok" in "$PWD"/*) ;; /*|*'*'*|*'{'*|*'$'*|*'<'*|'~'*|*:*//*|mailto:*|-*|*'('*|*'|'*|*'='*|*'%'*) continue ;; esac
         tok="${tok%%::*}"; tok="${tok%%:[0-9]*}"; tok="${tok%[.,;]}"
         case "${tok##*/}" in *.*|'') ;; *) continue ;; esac
-        [ -e "$tok" ] || [ -e "$(dirname "$1")/$tok" ] || printf '%s:%s\t%s\t%s\n' "$1" "$ln" "$tok" "$how"
+        # `disable` of a setup parks a file, `enable` brings it back.
+        [ -e "$tok" ] || [ -e "$tok.disabled" ] || [ -e "$(dirname "$1")/$tok" ] || printf '%s:%s\t%s\t%s\n' "$1" "$ln" "$tok" "$how"
       done
 }
 # BROKEN rows of the dead references in $1/dead.tsv, but for paths that Git ignores (output, logs) and those written from inside a module:
@@ -340,11 +377,13 @@ broken_rows() {
 }
 
 do_start() {
-  local a d run commit
+  local a d run commit pick=""
   scope=default full=0 docs="" only="" skip="" look=""
   for a in "$@"; do case "$a" in
     named) [ "$scope" = all ] || scope=named ;; all|hard) scope=all ;; full) full=1 ;; docs) docs=docs full=1 ;; context) docs=context ;; seen=*) look="${a#seen=}"; need_run "$look" ;;
-    only=*) only=",${a#only=}," ;; out=*) skip=",${a#out=}," ;; *) die "start does not know '$a'" ;; esac; done
+    only=*) only=",${a#only=}," ;; out=*) skip=",${a#out=}," ;;
+    file=*) a="${a#file=}"; a="${a#"$PWD"/}"; a="${a#./}"; [ -n "$a" ] || die "file= names no file"; pick="$pick$a
+" ;; *) die "start does not know '$a'" ;; esac; done
   printf '%s\n' "$only$skip" | tr ',' '\n' | while IFS= read -r a; do case "$KINDS" in *" $a "*) ;; *) [ -z "$a" ] || die "no kind '$a', the kinds are:$KINDS" ;; esac; done
   run=$(mktemp -d "$TMPROOT/memory-sync.XXXXXX") || die "cannot create a folder under $TMPROOT"
   NEW="$run"; cat > "$run/terms.in"; sf=$(state_file); have=0; [ ! -f "$sf" ] || have=1
@@ -352,6 +391,11 @@ do_start() {
   pol=$(policy); lifted=0
   case "$docs" in docs) if [ "$pol" = context ]; then lifted=1; fi; pol=docs ;; context) pol=context ;; esac
   make_list "$run/list.tsv" docs
+  printf '%s' "$pick" > "$run/pick.in"; as_git "$run/pick.in"
+  # A link whose target counts stands for its target.
+  awk -F'\t' 'FILENAME == ARGV[1] { to[$1] = $2; next } FILENAME == ARGV[2] { if ($4 == "link, its target counts") link[$3]; next } { print ($0 in link) && ($0 in to) ? to[$0] : $0 }' \
+    "$run/list.tsv.targets" "$run/list.tsv" "$run/pick.in" > "$run/pick.txt"
+  awk -F'\t' 'FILENAME == ARGV[1] { t[$3] = $2; why[$3] = $4; next } !($0 in t) { print "SKIP\t" $0 "\tno such file or no instruction text" } t[$0] ~ /^(out|name)$/ { print "SKIP\t" $0 "\t" why[$0] }' "$run/list.tsv" "$run/pick.txt"
   if [ "$lifted" = 1 ]; then echo "POLICY context only, lifted for this run"; else echo "POLICY $pol"; fi
   commit=$(sed -n 's/^commit=//p' "$sf" 2>/dev/null | head -n 1 || true)
   { git rev-parse -q --verify HEAD 2>/dev/null || echo none; } > "$run/head"
@@ -369,31 +413,31 @@ do_start() {
   # A folder is a submodule or a repository of its own: no byte count says whether it moved.
   sort -u "$run/x" | while IFS= read -r a; do if [ -d "$a" ]; then echo "NOTE changes inside $a are not followed" >&3; else printf '%s\n' "$a"; fi; done 3>&1 > "$run/changed.txt"
   # `named` and a limit look at a part only: the next plain run still compares with the older commit.
-  : > "$run/part"; if [ "$have" = 1 ]; then case "$scope$only$skip" in default|all) ;; *) echo "$commit" > "$run/part" ;; esac; fi
+  : > "$run/part"; if [ "$have" = 1 ]; then case "$scope$only$skip$pick" in default|all) ;; *) echo "$commit" > "$run/part" ;; esac; fi
   # was = recorded bytes, seen = those that a sync has read; a path at recorded bytes did not move.
   : > "$run/was.tsv"; : > "$run/seen.tsv"
   if [ "$have" = 1 ]; then
     awk -F'\t' -v o="$run/seen.tsv" 'NF == 3 { print $1 "\t" $3; if ($2 != "-") print $1 "\t" $3 >> o }' "$sf" | sort > "$run/was.tsv"
   fi
-  { cut -f3 "$run/list.tsv"; cat "$run/changed.txt"; } | sort -u | sums | sort > "$run/is.tsv"
+  { cut -f3 "$run/list.tsv"; cat "$run/changed.txt"; } | sort -u > "$run/x"; { sums < "$run/x"; undated "$run" < "$run/x"; } | sort -u > "$run/is.tsv"
   comm -12 "$run/was.tsv" "$run/is.tsv" | cut -f2- | sort -u > "$run/still.txt"
   sort -u "$run/seen.tsv" | comm -12 - "$run/is.tsv" | cut -f2- | sort -u > "$run/same.txt"
   sort -u "$run/changed.txt" | comm -23 - "$run/still.txt" > "$run/moved.txt"
   # Names that every project has say nothing about a file, nor does a path of one or two letters; a given value counts at any length.
   { cat "$run/terms.in"; { cat "$run/moved.txt"; awk -F/ 'NF > 1 { print $NF }' "$run/terms.in" "$run/moved.txt"; } | awk 'length($0) >= 3' \
-      | grep -vE '^((README|CLAUDE|AGENTS|SKILL|MEMORY)\.md|index\.[a-z]+|package(-lock)?\.json|.*\.lock)$' || true; } \
+      | grep -vE '^((README|CLAUDE|AGENTS|AGENTS\.override|SKILL|MEMORY)\.md|index\.[a-z]+|package(-lock)?\.json|.*\.lock)$' || true; } \
     | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | awk 'length($0) && !seen[$0]++' > "$run/terms.txt"
   # Every file that is due, with its reason; `due.tsv` is the whole truth, `take.tsv` what this run may do.
   # `names X` = one term to look at, so a file that nobody read whole yet never gets it in a run that reads files whole.
   sort -u "$run/moved.txt" "$run/terms.in" > "$run/hot.txt"
   awk -F'\t' -v R="$run/" -v full="$full" -v scope="$scope" "$LOAD$FACTS"'
-    BEGIN { OFS = "\t"; load(R "hot.txt", hot); load(R "same.txt", same)
+    BEGIN { OFS = "\t"; load(R "hot.txt", hot); load(R "same.txt", same); load(R "pick.txt", pick)
       while ((getline l < (R "seen.tsv")) > 0) { sub(/^[^\t]*\t/, "", l); was[l] = 1 } while ((getline l < (R "terms.txt")) > 0) term[++n] = l }
     $2 == "out" || $2 == "name" { next }
     { p = $3; ln = 0; hit = ""; while ((got = (getline s < p)) > 0) { ln++; if (hit == "") for (i = 1; i <= n; i++) if (length(term[i]) < 3 ? has(s, term[i], 1) : index(s, term[i])) { hit = term[i]; break } }
       if (got < 0) { print "cannot read " p > "/dev/stderr"; bad = 1; exit } close(p)
       if (p in hot) r = "changed"
-      else if ($1 == "doc" && !full) { r = hit == "" ? "" : "names " hit; if (r == "" && !(p in same)) unread++ }
+      else if ($1 == "doc" && !full && !(p in pick)) { r = hit == "" ? "" : "names " hit; if (r == "" && !(p in same)) unread++ }
       else if (scope == "all") r = "all"
       else if (!(p in same) && (p in was)) r = "changed"
       else if (!(p in same) && (scope != "named" || hit == "")) r = "never read"
@@ -401,20 +445,22 @@ do_start() {
       gsub(/\t/, " ", r); gsub(/\t/, " ", hit)
       if (r != "") print $1, $2, p, r, ($5 == "" ? "general-purpose" : $5), ln, hit }
     END { print unread + 0 > (R "unread"); if (bad) exit 3 }' "$run/list.tsv" > "$run/due.tsv" || die "awk cannot search the files"
-  : > "$run/due.docs"; [ "$pol" = docs ] || { echo 0 > "$run/unread"; awk -F'\t' '$1 == "doc"' "$run/due.tsv" > "$run/due.docs"; awk -F'\t' '$1 != "doc"' "$run/due.tsv" > "$run/x"; mv "$run/x" "$run/due.tsv"; }
-  # limit.txt = instruction files that `only=` and `out=` leave to this run, due or not: final allows an old copy or a moved fact there.
+  : > "$run/due.docs"; [ "$pol" = docs ] || { echo 0 > "$run/unread"; : > "$run/x"; awk -F'\t' -v R="$run/" "$LOAD"'BEGIN { load(R "pick.txt", pick) } { print > (R ($1 == "doc" && !($3 in pick) ? "due.docs" : "x")) }' "$run/due.tsv"; mv "$run/x" "$run/due.tsv"; }
+  # limit.txt = instruction files that `only=`, `out=` and `file=` leave to this run, due or not: final allows an old copy or a moved fact there.
   : > "$run/limit.txt"
-  awk -F'\t' -v s="$scope" -v only="$only" -v skip="$skip" -v may="$run/limit.txt" '
+  awk -F'\t' -v s="$scope" -v only="$only" -v skip="$skip" -v R="$run/" -v some="${pick:+1}" "$LOAD"'
+    BEGIN { load(R "pick.txt", pick) } some && !($3 in pick) { next }
     only != "" && !index(only, "," $1 ",") || skip != "" && index(skip, "," $1 ",") { next }
-    FILENAME == ARGV[1] { if ($1 != "doc" && $2 == "edit") print $3 > may; next }
+    FILENAME == ARGV[1] { if ($1 != "doc" && $2 == "edit") print $3 > (R "limit.txt"); next }
     s == "named" && ($4 == "never read" || $1 == "memory") { next } { print }' "$run/list.tsv" "$run/due.tsv" > "$run/take.tsv"
   unknown < "$run/list.tsv"
   awk '/^LINK\t/' "$run/list.tsv.broken"
   d="${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/rules"; if [ -e "$d" ]; then find -H "$d" -type l ! -exec test -e {} \; -print | sed "s/^/LINK$TAB/"; fi
   if [ "$pol" = context ]; then stale_docs "$run" "$full"; fi
   # A new value in the code is in no file name: somebody has to look at the diff and say `seen=RUN` before anything is called in sync.
-  : > "$run/look.txt"
-  if [ "$have$scope$look" = 1default ]; then
+  # Named files that are all read whole need no such look.
+  : > "$run/look.txt"; awk -F'\t' '$4 !~ /^names / { print $3 }' "$run/take.tsv" | sort -u > "$run/whole.txt"
+  if [ "$have$scope$look" = 1default ] && { [ -z "$pick" ] || [ -n "$(sort -u "$run/pick.txt" | comm -23 - "$run/whole.txt")" ]; }; then
     awk -F'\t' '$1 !~ /^(code|other)$/ { print $3 }' "$run/list.tsv" | sort -u | comm -13 - "$run/moved.txt" | awk -v s="$SELF" 'index($0, s) != 1' > "$run/look.txt"
     awk -v c="$commit" 'NR <= 10 { l = l (NR > 1 ? ", " : "") $0 } END { if (NR) print "CHANGED\t" substr(c, 1, 12) "\t" NR " files\t" l (NR > 10 ? ", ..." : "") }' "$run/look.txt"
   fi
@@ -440,7 +486,7 @@ stale_docs() {
 
 # Copies and rows of what is taken: SELF, or up to WAVE units; the rest comes with the next start after mark.
 pack() {
-  local n l p c ln u
+  local n l p c ln u part
   n=$(awk 'END { print NR }' "$1/take.tsv"); l=$(awk -F'\t' '{ s += $6 } END { print s + 0 }' "$1/take.tsv")
   if [ "$n" -eq 0 ]; then
     : > "$1/units.tsv"; : > "$1/base.txt"; : > "$1/base.tsv"; p=$(awk 'END { print NR }' "$1/due.tsv"); u=$(cat "$1/unread")
@@ -465,11 +511,16 @@ pack() {
   sort -u "$1/base.txt" | while IFS= read -r p; do if [ -f "$p" ]; then mkdir -p "$1/base/$(dirname "$p")"; cp "$p" "$1/base/$p" || exit 2; fi; done || die "cannot copy the files"
   sort -u "$1/base.txt" | sums > "$1/base.tsv"
   awk -F'\t' -v run="$1" '$1 != u { u = $1; if (u) print "UNIT " u " " $6 } { print "  " $4 "\t" $7 " lines\t" $3 "\t" $5 }' "$1/units.tsv"
-  cut -f4 "$1/units.tsv" | sort -u | while IFS= read -r p; do case "$p" in *.md|*.mdx) broken_refs "$p" || die "cannot scan $p" ;; esac; done > "$1/dead.tsv"
+  # freshness.md names folders that a project may lack.
+  cut -f4 "$1/units.tsv" | sort -u | while IFS= read -r p; do case "/$p" in */.claude/freshness.md) ;; *.md|*.mdx) broken_refs "$p" || die "cannot scan $p" ;; esac; done > "$1/dead.tsv"
   broken_rows "$1"
   awk '/^BROKEN\t/' "$1/list.tsv.broken"
   cut -f4 "$1/units.tsv" | while IFS= read -r p; do case "$p" in MEMORY.md|*/MEMORY.md) c=$(wc -c < "$p" | tr -d ' '); ln=$(lines "$p"); if [ "$ln" -gt 200 ] || [ "$c" -gt 25000 ]; then printf 'OVER\t%s\t%s/%s\n' "$p" "$ln" "$c"; fi ;; esac; done
-  if [ -f "$1/all-units.tsv" ]; then awk -F'\t' -v w="$WAVE" '$1 > w { n++; u = $1 } END { if (n) print "MORE " u - w " units, " n " files: after mark start again without all, hard, seen= and terms" }' "$1/all-units.tsv"; fi
+  # A run on a part keeps the older commit, so the files it has done would be due again: it names what is left, quoted for the shell.
+  case "$2$only$skip$pick" in default|all) part="" ;; *) part=1 ;; esac
+  if [ -f "$1/all-units.tsv" ]; then awk -F'\t' -v w="$WAVE" -v part="$part" '
+    $1 > w { n++; u = $1; p = "file=" $4; if (p !~ /^[A-Za-z0-9_.\/@%+,:=\200-\377-]+$/) { gsub(/\047/, "\047\\\047\047", p); p = "\047" p "\047" } left = left " " p }
+    END { if (n) print "MORE " u - w " units, " n " files: after mark start again " (part ? "with only" left : "without all, hard, seen= and terms") }' "$1/all-units.tsv"; fi
 }
 
 # ── check, final, mark ────────────────────────────────────────────────────────
@@ -506,8 +557,8 @@ foreign() {
 size_of() { case "$1" in /*) awk 'NR == 1 && /^---$/ { fm = 1; next } fm && /^---$/ { fm = 0; next } !fm && NF { n++ } END { print n + 0 }' "$2" ;; *) lines "$2" ;; esac; }
 
 do_check() {
-  local run f now base a b lu m ln
-  run="$1"; need_run "$run"; shift; [ "$#" -gt 0 ] || die "check takes the files of a unit"; rc=0; today=$(date +%F)
+  local run f now base a b m ln
+  run="$1"; need_run "$run"; shift; [ "$#" -gt 0 ] || die "check takes the files of a unit"; rc=0
   for f in "$@"; do
     f="${f#./}"; now=$(at "$f"); base="$run/base/$f"; bad=0; fail() { printf 'FAIL\t%s\t%s\n' "$f" "$*"; bad=1; }
     [ -f "$base" ] || { fail "not taken by this run"; rc=1; continue; }
@@ -516,11 +567,11 @@ do_check() {
     a=$(size_of "$f" "$base"); b=$(size_of "$f" "$f")
     [ "$b" -le "$a" ] || { printf 'GROW\t%s\t%s->%s\n' "$f" "$a" "$b"; bad=1; }
     if [ "$(head -1 "$base")" = "---" ] && ! awk 'NR == 1 && $0 != "---" { exit 1 } NR > 1 && /^---[[:space:]]*$/ { ok = 1; exit } END { exit !ok }' "$now"; then fail "frontmatter open/close broken"; fi
-    lu=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && /^---/ { exit } /^last_updated:/ { sub(/^last_updated:[[:space:]]*/, ""); print; exit }' "$now")
-    if [ -n "$lu" ]; then case "$lu" in *"$today"*) ;; *) fail "last_updated $lu != $today" ;; esac; fi
     [ "$(grep -c '\[DICT:' "$f" || true)" -ge "$(grep -c '\[DICT:' "$base" || true)" ] || fail "[DICT:] header lost"
     case "${f##*/}" in CLAUDE.md|AGENTS.md) s=/memory-sync ;; *) s='finished large task run `/memory-sync`' ;; esac
     if grep -qF "$s" "$base" && ! grep -qF /memory-sync "$f"; then fail "the /memory-sync line is gone"; fi
+    m=$(grep -m 1 '^Before you create or edit an agent, skill, .*freshness\.md`.* once per session and follow it\.' "$base" || true)
+    if [ -n "$m" ] && ! grep -qxF -- "$m" "$f"; then fail "the line about freshness.md is gone or changed"; fi
     id_problems "$base" "$now" > "$run/x"; while IFS= read -r m; do fail "$m"; done < "$run/x"
     joined "$base" "$now" > "$run/x"; while IFS= read -r m; do fail "line $m holds two lines of the old text"; done < "$run/x"
     added "$base" "$now" > "$run/added"
@@ -584,17 +635,34 @@ do_final() {
   cat "$run/copies.txt"; ! grep -q "^COPY$TAB" "$run/copies.txt" || rc=1
   # LOST: a fact of the old text that no instruction file holds now, for a document: that this document no longer holds.
   awk -F'\t' '$1 != "doc" && $2 != "out" { print $3 }' "$run/list.tsv" | cat - "$run/new.txt" > "$run/pool.txt"
-  B="$run/base/" awk -F'\t' -v old="$run/old.txt" "$FACTS"'
+  # A copy in `.codex/` or `.agents/` is no home for a fact of the others.
+  B="$run/base/" awk -F'\t' -v old="$run/old.txt" -v others="$OTHERS" "$FACTS"'
     BEGIN { while ((getline l < old) > 0) gone = gone "\n" l }
-    FILENAME == ARGV[1] { f = $0; np++; while ((getline s < f) > 0) pool[np] = pool[np] "\n" s; close(f); next }
+    FILENAME == ARGV[1] { f = $0; np++; other[np] = f ~ others; while ((getline s < f) > 0) pool[np] = pool[np] "\n" s; close(f); next }
     { p = $4; own = ""; while ((getline s < p) > 0) { own = own "\n" s; na += limits(s) } close(p)
       b = ENVIRON["B"] p; nr = nb = 0; split("", seen)
       while ((got = (getline s < b)) > 0) { nr++; if (s ~ /^last_updated:/) continue; nb += limits(s); facts(s)
-        for (i = 1; i <= nf; i++) { t = F[i]; if (t in seen) continue; seen[t] = 1; n++; ok = has(own, t) || has(gone, t); for (j = 1; !ok && $2 != "doc" && j <= np; j++) ok = has(pool[j], t); if (ok) continue; lost++; print "LOST\t" t "\t" p ":" nr } }
+        for (i = 1; i <= nf; i++) { t = F[i]; if (t in seen) continue; seen[t] = 1; n++; ok = has(own, t) || has(gone, t); for (j = 1; !ok && $2 != "doc" && j <= np; j++) ok = (!other[j] || p ~ others) && has(pool[j], t); if (ok) continue; lost++; print "LOST\t" t "\t" p ":" nr } }
       if (got < 0) { bad = 1; exit } close(b)
       if (na < nb) { lost++; print "LOST\tlimits (not, only, unless ...) " nb " -> " na "\t" p } na = 0 }
     END { if (bad) exit 3; printf "FINAL\tfacts=%d\tlost=%d\n", n, lost; exit lost > 0 }' "$run/pool.txt" "$run/units.tsv" || { x=$?; [ "$x" -eq 1 ] || die "lost-fact scan failed (rc $x)"; rc=1; }
   return "$rc"
+}
+
+# `last_updated` of file $1 = $day: always beside `update_every`, else only if this run edited the file. $2 = folder of the run.
+set_day() {
+  local n ed=0
+  if grep -qxF -- "$1" "$2/replaced.txt"; then ed=1; fi
+  # First the number of the line that goes, then the text for its place.
+  awk -v d="$day" -v ed="$ed" 'NR == 1 && !/^---[[:space:]]*$/ { exit }
+    NR > 1 && /^---[[:space:]]*$/ { if (!every && !(ed && at)) exit
+      s = at ? old : key; cr = s ~ /\r$/ ? "\r" : ""; new = "last_updated: \"" d "\"" cr
+      if (!at) { print every; print new; print key } else { if (sub(/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/, d, s)) new = s; print at; print new }
+      exit }
+    /^last_updated:/ && !at { at = NR; old = $0 } /^update_every:/ && !every { every = NR; key = $0 }' "$(at "$1")" > "$2/day" || die "awk cannot read $1"
+  if [ ! -s "$2/day" ]; then return 0; fi
+  n=$(head -n 1 "$2/day"); { head -n $((n - 1)) "$1"; tail -n +2 "$2/day"; tail -n "+$((n + 1))" "$1"; } > "$2/dated"
+  cmp -s "$2/dated" "$1" || cp "$2/dated" "$1" || die "cannot write the date into $1"
 }
 
 # Records what this run read whole, except the open files named here; what is due and not done loses its record and comes again.
@@ -606,6 +674,9 @@ do_mark() {
   for f in "$@"; do printf '%s\n' "${f#./}"; done | sort -u > "$run/open.txt"
   # Read for one term only and never whole: such a file stays unread.
   awk -F'\t' '$5 ~ /^names / { print $4 }' "$run/units.tsv" | sort -u | comm -23 - "$run/same.txt" | sort -u - "$run/open.txt" | comm -23 "$run/unit.txt" - > "$run/done.txt"
+  # Before the checksums; a file that was read for a term keeps its date, and one that only gets a date is no replaced text.
+  sort -u "$run/base.tsv" > "$run/x"; sort -u "$run/base.txt" | sums | sort | comm -13 - "$run/x" | cut -f2- | sort > "$run/replaced.txt"
+  awk -F'\t' '$3 ~ /^(edit|people|model)$/ && $5 !~ /^names / { print $4 }' "$run/units.tsv" | sort -u | comm -12 - "$run/done.txt" | while IFS= read -r p; do if [ -f "$p" ]; then set_day "$p" "$run"; fi; done
   # A run on a part leaves the record of files it did not take: the next plain run compares them with the same commit as before.
   awk -F'\t' -v part="$part" -v R="$run/" "$LOAD"'BEGIN { load(R "done.txt", done); while ((getline l < (R "take.tsv")) > 0) { split(l, c, "\t"); take[c[3]] = 1 } }
     $3 in done { next } !part || ($3 in take) { print $3 > (R "notdone.txt") } !part || ($3 in take) || $4 != "all" || $7 != "" { n++ } END { printf "" > (R "notdone.txt"); print n + 0 }' "$run/due.tsv" > "$run/count"
@@ -613,7 +684,7 @@ do_mark() {
   { printf 'commit=%s\nday=%s\n' "${part:-$head}" "$day"
     # A changed source file counts as seen with the bytes of the start or of the run before `seen=`; a run on a part has seen none:
     # `?` matches no bytes, so the next plain run looks at such a file even if its change was thrown away.
-    { sums < "$run/done.txt" | awk -F'\t' -v day="$day" '{ print "R\t" $1 "\t" day "\t" $2 }'
+    { { undated "$run" < "$run/done.txt"; sums < "$run/done.txt"; } | awk -F'\t' -v day="$day" '{ print "R\t" $1 "\t" day "\t" $2 }'
       # The commit moves on: what this worktree does not have stays unread for the others.
       if [ -f "$sf" ]; then awk -F'\t' -v part="$part" 'FILENAME == ARGV[1] { here[$3]; next } NF == 3 && $2 != "-" && (part != "" || $3 in here) { print "R\t" $0 }' "$run/list.tsv" "$sf"; fi
       if [ -z "$part" ]; then awk -F'\t' '{ print "S\t" $1 "\t-\t" $2 }' "$run/src0.tsv"; else
@@ -622,9 +693,9 @@ do_mark() {
       !($4 in no) && !($1 == "R" && ($4 in un)) && !seen[$4]++ { print $2 "\t" $3 "\t" $4 }'; } > "$sf.$$" && mv "$sf.$$" "$sf" || die "cannot write $sf"
   printf 'MARKED\t%s in sync\t%s not read yet or open\n' "$(awk 'END { print NR }' "$run/done.txt")" "$(cat "$run/count")"
   # Old text that this run replaced and the commit of its start does not hold stays in the folder of the run, all else goes.
-  sort -u "$run/base.tsv" > "$run/x"; sort -u "$run/base.txt" | sums | sort | comm -13 - "$run/x" | cut -f2- | sort | while IFS= read -r p; do
+  while IFS= read -r p; do
     case "$p" in /*) ;; *) if in_git && git cat-file --filters "$head:./$p" 2>/dev/null | cmp -s - "$run/base/$p"; then continue; fi ;; esac
-    mkdir -p "$run/old/$(dirname "$p")" && cp "$run/base/$p" "$run/old/$p" && printf 'OLD-TEXT\t%s\n' "$run/old/$p" || die "cannot keep the old text of $p"; done
+    mkdir -p "$run/old/$(dirname "$p")" && cp "$run/base/$p" "$run/old/$p" && printf 'OLD-TEXT\t%s\n' "$run/old/$p" || die "cannot keep the old text of $p"; done < "$run/replaced.txt"
   if [ -d "$run/old" ]; then find "$run" -mindepth 1 -maxdepth 1 ! -name old -exec rm -rf -- {} +; else drop_run "$run"; fi
 }
 

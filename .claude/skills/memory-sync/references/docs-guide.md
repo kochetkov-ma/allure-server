@@ -1,4 +1,4 @@
-<!-- brewcode-meta: version=8.5.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.6.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
 # Documents
 
 | | `people`: README, CONTRIBUTING, published pages | `model`: documents an assistant opens when it needs them |

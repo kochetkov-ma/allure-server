@@ -1,7 +1,7 @@
 ---
 doc_type: llm
-version: "8.4.2"
-content_version: "8.1.0"
+version: "8.6.0"
+content_version: "8.6.0"
 generated_by: "brewcode:convention-setup"
 last_updated: "2026-12-26"
 ---

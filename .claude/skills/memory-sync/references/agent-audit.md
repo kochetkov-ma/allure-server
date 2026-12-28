@@ -1,4 +1,4 @@
-<!-- brewcode-meta: version=8.5.0 content_version=8.1.0 generated_by=brewdoc:memory-sync-setup -->
+<!-- brewcode-meta: version=8.6.0 content_version=8.6.0 generated_by=brewdoc:memory-sync-setup -->
 # Agent and Skill Audit
 
 For every agent, skill and command file in your unit, also when its facts are right. Checks that only this project has stand in the House rules of `project.md`.
@@ -37,6 +37,8 @@ A runtime seat is an agent that a program spawns: a workflow, a script, a skill 
 
 ## Skills
 
+Other tools read a skill in `.codex/` or `.agents/`: only checks 1, 2, 5, 6, 8 and 9 count there.
+
 | # | Check | Pass | Otherwise |
 |---|---|---|---|
 | 1 | `name:` | equals the folder name | fix the key |
@@ -50,7 +52,7 @@ A runtime seat is an agent that a program spawns: a workflow, a script, a skill 
 | 9 | reference use | a named phase reads it, for a stated reason | report as dead weight |
 | 10 | placeholders | none, except tokens the skill fills at run time | report: its setup did not finish |
 
-Frontmatter keys change between Claude Code versions. Judge them by the project's own files, never from memory. Unknown key: report, never strip. Add a missing key only if the other files of that kind have it; a key in 1 of 20 files is a candidate for deletion.
+Frontmatter keys change between Claude Code versions. Judge them by the project's own files, never from memory. Unknown key: report, never strip; `last_updated` and `update_*` belong to `.claude/freshness.md`, leave them. Add a missing key only if the other files of that kind have it; a key in 1 of 20 files is a candidate for deletion.
 
 ## Fix or report
 
