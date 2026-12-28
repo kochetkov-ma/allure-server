@@ -1,5 +1,6 @@
 ---
 name: allure-backend
+update_every: 10d
 description: "Owns the server side of Allure Server: REST API, services, data, access rules and Allure plugins, with their tests. Triggers: REST endpoint, upload processing, users and tokens, access rule, database column, report plugin."
 model: inherit
 maxTurns: 120

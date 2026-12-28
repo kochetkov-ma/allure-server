@@ -1,5 +1,6 @@
 ---
 name: allure-web
+update_every: 10d
 description: "Owns the web UI of Allure Server: page controllers under /app, JTE templates, htmx, Tailwind source and static files, with their tests. Triggers: page, template, form, button, style, dark or light theme."
 model: inherit
 maxTurns: 120

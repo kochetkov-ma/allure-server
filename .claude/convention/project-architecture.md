@@ -5,6 +5,7 @@ content_version: "8.6.0"
 generated_by: "brewcode:convention-setup"
 last_updated: "2026-12-26"
 code_read: "2026-12-26"
+update_every: 7d
 ---
 # Project architecture
 
