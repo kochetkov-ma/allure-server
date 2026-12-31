@@ -11,9 +11,9 @@ build through the `org.gradle.toolchains.foojay-resolver-convention` plugin in `
 
 Always use the Gradle wrapper, `./gradlew`. Do not use a locally installed `gradle`.
 
-There is no Node, no npm and no `package.json`. The web UI is JTE templates precompiled by the JTE
-Gradle plugin plus CSS built by the Tailwind standalone binary, which `tailwindDownload` fetches
-into `build/tailwind/` automatically. Never add a JS toolchain.
+The application and its build use no Node, npm or `package.json`. Never add a JS toolchain to either.
+The JTE Gradle plugin precompiles UI templates. `tailwindDownload` automatically fetches the
+standalone Tailwind binary into `build/tailwind/` to build CSS.
 
 ## Build
 
@@ -36,8 +36,11 @@ Useful subsets:
 
 `openApiGenerate` writes YouTrack code to `build/generated/`. `tailwindBuild` writes
 `src/main/resources/static/css/app.css`. Both outputs are gitignored. Never hand-edit or commit them.
-If the generated YouTrack code is wrong, fix the spec at `src/test/resources/tms/openapi-youtrack.json`
-or the post-processing in `build.gradle`, then regenerate.
+
+- For YouTrack changes, fix `src/test/resources/tms/openapi-youtrack.json` or the post-processing
+  in `build.gradle`, then regenerate.
+- For stylesheet changes, edit `src/main/frontend/input.css`, `tailwind.config.js` or the relevant
+  templates under `src/main/jte`, then rebuild with `tailwindBuild`.
 
 ## Test
 
@@ -69,8 +72,13 @@ JUnit 5 and AssertJ. Test style is not negotiable:
 - A description on every assertion: `assertThat(x).as("report id").isEqualTo(expected)`.
 - No `if` inside a test. Assert the precondition, then assert unconditionally.
 - No logging in tests. Assert the value or the side effect.
+- For additive changes to `migration.sql`, follow `MigrationScriptTest`. Run the script twice and
+  verify that the change applies once and existing rows survive.
+- For cache behavior in controller slice tests, enable a working cache, for example with
+  `@AutoConfigureCache(cacheProvider = CacheType.SIMPLE)`. The default cache is a no-op.
 
-Never disable a test to make the build pass, and never run with `-x test`.
+Never disable a test to make the build pass. Never use `-x test` outside the existing Docker image
+build, which runs `bootJar -x test` because `check.yml` runs the tests separately.
 
 ## Commits
 
@@ -121,7 +129,9 @@ A pull request that gets merged quickly looks like this:
 - Pin exact versions for new dependencies, plugins, Docker tags and frontend assets. Never use
   `latest` or ranges. In `gradle/dependencies.gradle`, omit explicit versions for Spring Cloud
   starters. The pinned Spring Cloud BOM supplies them.
-- Documentation updated when behavior visible to a user changes.
+- Update documentation when user-visible behavior changes. Keep shared settings in `README.md`
+  and `docs/DOCKERHUB.md` consistent, including defaults and fallback behavior. Add new settings
+  to both documents and both Compose files. CI rejects Docker Hub descriptions over 25,000 characters.
 
 CI runs `./gradlew --stacktrace --info build` on pull requests, pushes to `master`, and all tags.
 A red build will not be reviewed.
@@ -130,7 +140,7 @@ A red build will not be reviewed.
 
 - A change without tests, when the change is testable.
 - A reformat, rename or restructure with no behavior change and no prior discussion.
-- Anything reintroducing Node, npm, pnpm or a JS bundler.
+- Anything introducing Node, npm, pnpm or a JS bundler into the application or its build.
 - Hand-edited files under `build/generated/`, or a committed `static/css/app.css`.
 - A breaking change to the public REST API (`/api/result`, `/api/report`, the DTOs, config property
   names) without a deprecation path and a release note.
