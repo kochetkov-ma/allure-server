@@ -74,12 +74,7 @@ public class AllureReportController {
 
     private Collection<ReportResponse> allReports() {
         return StreamUtil.stream(reportService.getAll())
-            .map(entity -> new ReportResponse(
-                entity.getUuid(),
-                entity.getPath(),
-                entity.generateUrl(baseUrl(), allureProperties.reports().dir()),
-                entity.generateLatestUrl(baseUrl(), allureProperties.reports().path())
-            ))
+            .map(this::toReportResponse)
             .collect(Collectors.toUnmodifiableList());
     }
 
@@ -97,12 +92,7 @@ public class AllureReportController {
             baseUrl()
         );
 
-        return new ReportResponse(
-            reportEntity.getUuid(),
-            reportEntity.getPath(),
-            reportEntity.generateUrl(baseUrl(), allureProperties.reports().dir()),
-            reportEntity.generateLatestUrl(baseUrl(), allureProperties.reports().path())
-        );
+        return toReportResponse(reportEntity);
     }
 
 
@@ -127,24 +117,14 @@ public class AllureReportController {
             .uploadReport(reportPath, allureReportArchive.getInputStream(), new ExecutorInfo(), baseUrl());
         log.info("File saved to file system '{}'", allureReportArchive);
 
-        return new ReportResponse(
-            reportEntity.getUuid(),
-            reportEntity.getPath(),
-            reportEntity.generateUrl(baseUrl(), allureProperties.reports().dir()),
-            reportEntity.generateLatestUrl(baseUrl(), allureProperties.reports().path())
-        );
+        return toReportResponse(reportEntity);
     }
 
     @Operation(summary = "Clear all history reports")
     @DeleteMapping("/history")
     public Collection<ReportResponse> deleteAllHistory() {
         return reportService.clearAllHistory().stream()
-            .map(entity -> new ReportResponse(
-                entity.getUuid(),
-                entity.getPath(),
-                entity.generateUrl(baseUrl(), allureProperties.reports().dir()),
-                entity.generateLatestUrl(baseUrl(), allureProperties.reports().path())
-            ))
+            .map(this::toReportResponse)
             .collect(Collectors.toUnmodifiableList());
     }
 
@@ -173,13 +153,17 @@ public class AllureReportController {
             deleted = reportService.deleteAllOlderThanDate(boundaryDate);
         }
         return deleted.stream()
-            .map(entity -> new ReportResponse(
-                entity.getUuid(),
-                entity.getPath(),
-                entity.generateUrl(baseUrl(), allureProperties.reports().dir()),
-                entity.generateLatestUrl(baseUrl(), allureProperties.reports().path())
-            ))
+            .map(this::toReportResponse)
             .collect(Collectors.toUnmodifiableList());
+    }
+
+    private ReportResponse toReportResponse(ReportEntity entity) {
+        return new ReportResponse(
+            entity.getUuid(),
+            entity.getPath(),
+            entity.generateUrl(baseUrl(), allureProperties.reports().dir()),
+            entity.generateLatestUrl(baseUrl(), allureProperties.reports().path())
+        );
     }
 
     /**
