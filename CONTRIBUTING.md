@@ -63,7 +63,10 @@ One method:
 ./gradlew test --tests "*.UtilTest.methodName"
 ```
 
-JUnit 5 and AssertJ. Test style is not negotiable:
+Use JUnit 5 and AssertJ. Prefer the lowest test level that proves the behavior. For cases that
+vary only in data, prefer one table-driven parameterized test.
+
+Test style is not negotiable:
 
 - GIVEN, WHEN and THEN comments marking the three parts of every test.
 - `@DisplayName` phrased as "should {behavior} when {condition}".
